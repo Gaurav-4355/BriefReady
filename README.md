@@ -93,20 +93,24 @@ npm run dev
 
 ## Deployment (Render + Vercel)
 
-- **Backend (Render Web Service)**:
-  - Root Directory: `backend`
-  - Build Command: `pip install -r requirements.txt`
-  - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-  - Env Vars: `LLM_PROVIDER=grok`, `LLM_API_KEY`, `LLM_MODEL`, `FRONTEND_URL=https://<your-vercel-domain>`
-- **Frontend (Vercel)**:
-  - Root Directory: `frontend`
-  - Build Command: `npm run build`
-  - Output Directory: `dist`
-  - Env Var: `VITE_API_URL=https://<your-render-backend-url>`
+Deployment manifests are included ([render.yaml](render.yaml) and [frontend/vercel.json](frontend/vercel.json)).
+
+1. **Push this repo to GitHub** (`.env` is gitignored so your API key stays private).
+2. **Backend (Render Web Service / Blueprint)**:
+   - Connect the GitHub repo in Render (Blueprint uses `render.yaml`, or configure manually):
+   - Root Directory: `backend`
+   - Build Command: `pip install -r requirements.txt`
+   - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - Health Check Path: `/health`
+   - Env Vars: `PYTHON_VERSION=3.12.8`, `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b`, `LLM_API_KEY=<your-key>`, `FRONTEND_URL=https://<your-vercel-app>.vercel.app`
+3. **Frontend (Vercel)**:
+   - Import the GitHub repo in Vercel with Root Directory set to `frontend` (`vercel.json` handles Vite build & SPA rewrites).
+   - Env Var: `VITE_API_URL=https://<your-render-service>.onrender.com`
+   - Redeploy once after setting `VITE_API_URL`, and make sure Render's `FRONTEND_URL` matches your exact Vercel URL (`https://...`).
 
 ## Tools Used & AI-Assistance Disclosure
 
-- **Stack**: React (Vite), FastAPI, Pydantic v2, slowapi, httpx, pytest, xAI Grok API (`https://api.x.ai/v1/chat/completions`).
+- **Stack**: React (Vite), FastAPI, Pydantic v2, slowapi, httpx, pytest, Groq / xAI Grok / Gemini / OpenAI-compatible LLM adapter (`backend/app/llm.py`).
 - **AI-Assistance Disclosure**: Built with coding assistance from an AI coding agent; all verification logic, schemas, and UI workflows were tested via pytest and local server runs.
 
 ## Known Limitations
