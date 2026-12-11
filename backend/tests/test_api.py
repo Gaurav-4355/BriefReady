@@ -281,7 +281,7 @@ def test_groq_key_autoroutes_and_handles_string_error_payload(monkeypatch):
     result = llm.call_llm("system", "user")
     assert result == '{"points": []}'
     assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
-    assert captured["model"] == "llama-3.3-70b-versatile"
+    assert captured["model"] == "openai/gpt-oss-120b"
 
     captured["fail"] = True
     try:

@@ -11,7 +11,7 @@ import httpx
 
 DEFAULT_MODELS = {
     "grok": "grok-3-mini",
-    "groq": "llama-3.3-70b-versatile",
+    "groq": "openai/gpt-oss-120b",
     "openai": "gpt-4o-mini",
     "gemini": "gemini-2.5-flash",
 }

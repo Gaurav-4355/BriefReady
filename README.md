@@ -53,17 +53,17 @@ frontend/
 
 ### 1. Configure Environment
 
-Copy `.env.example` to `.env` in the repository root (or inside `backend/`) and add your xAI Grok API key:
+Copy `.env.example` to `.env` in the repository root (or inside `backend/`) and add your Groq API key:
 
 ```env
-LLM_PROVIDER=grok
-LLM_API_KEY=your-xai-grok-api-key
-LLM_MODEL=grok-3-mini
+LLM_PROVIDER=groq
+LLM_API_KEY=your-groq-api-key
+LLM_MODEL=openai/gpt-oss-120b
 FRONTEND_URL=http://localhost:5173
 VITE_API_URL=http://localhost:8000
 ```
 
-*(To swap providers, change `LLM_PROVIDER` to `gemini` or `openai` and update `LLM_MODEL` and `LLM_API_KEY`.)*
+*(To swap providers, change `LLM_PROVIDER` to `grok`, `gemini`, or `openai` and update `LLM_MODEL` and `LLM_API_KEY`.)*
 
 ### 2. Backend
 
