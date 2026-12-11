@@ -1,0 +1,59 @@
+:root {
+  --bg: #fffaf5;
+  --surface: #ffffff;
+  --text: #1f2430;
+  --muted: #5b6475;
+  --coral: #ff6b5b;
+  --teal: #14b8a6;
+  --violet: #7c5cff;
+  --amber: #ffb020;
+  --green: #22c55e;
+  --red: #ef4444;
+  --border: #e6dfd5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.hero-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 6px 20px rgba(31, 36, 48, 0.05);
+}
+
+.badge {
+  display: inline-block;
+  background: #ffe8e5;
+  color: #b42318;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.subtitle {
+  color: var(--muted);
+}
+
+.status-line {
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
