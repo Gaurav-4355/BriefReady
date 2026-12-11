@@ -2,12 +2,53 @@
  * API client for BriefReady backend.
  */
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
-export async function checkHealth() {
-  const response = await fetch(`${API_URL}/health`);
-  if (!response.ok) {
-    throw new Error(`Health check failed (${response.status})`);
+async function postJson(path, body) {
+  let response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error(
+      "Could not reach the BriefReady server. Make sure the backend is running on " + API_URL + "."
+    );
   }
-  return response.json();
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error("Rate limit reached (20 requests/minute). Please wait a moment and try again.");
+    }
+    const detail =
+      Array.isArray(data?.detail) && data.detail[0]?.msg
+        ? data.detail[0].msg
+        : typeof data?.detail === "string"
+          ? data.detail
+          : `Request failed with status ${response.status}.`;
+    throw new Error(detail);
+  }
+
+  return data;
+}
+
+export function analyzeRequest(requestText) {
+  return postJson("/api/analyze", { request_text: requestText });
+}
+
+export function recheckRequest(requestText, clientAnswersText, previousPoints) {
+  return postJson("/api/recheck", {
+    request_text: requestText,
+    client_answers_text: clientAnswersText,
+    previous_points: previousPoints,
+  });
 }
