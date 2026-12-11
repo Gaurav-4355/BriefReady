@@ -240,3 +240,54 @@ def test_grok_llm_adapter_uses_xai_endpoint_and_handles_missing_key(monkeypatch)
     assert captured["json"]["model"] == "grok-3-mini"
     assert captured["json"]["response_format"] == {"type": "json_object"}
 
+
+def test_groq_key_autoroutes_and_handles_string_error_payload(monkeypatch):
+    captured = {}
+
+    class FakeOkResponse:
+        status_code = 200
+
+        def json(self):
+            return {"choices": [{"message": {"content": '{"points": []}'}}]}
+
+    class FakeErrResponse:
+        status_code = 400
+
+        def json(self):
+            return {"error": "Invalid key format"}
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers, json):
+            captured["url"] = url
+            captured["model"] = json["model"]
+            if captured.get("fail"):
+                return FakeErrResponse()
+            return FakeOkResponse()
+
+    monkeypatch.setenv("LLM_PROVIDER", "grok")
+    monkeypatch.setenv("LLM_API_KEY", "gsk_test_key_123")
+    monkeypatch.setenv("LLM_MODEL", "grok-3-mini")
+    monkeypatch.setattr(llm.httpx, "Client", FakeClient)
+
+    result = llm.call_llm("system", "user")
+    assert result == '{"points": []}'
+    assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert captured["model"] == "llama-3.3-70b-versatile"
+
+    captured["fail"] = True
+    try:
+        llm.call_llm("system", "user")
+        assert False, "Expected LLMError on HTTP 400"
+    except LLMError as exc:
+        assert "Invalid key format" in str(exc)
+
+

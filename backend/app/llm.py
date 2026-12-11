@@ -11,12 +11,14 @@ import httpx
 
 DEFAULT_MODELS = {
     "grok": "grok-3-mini",
+    "groq": "llama-3.3-70b-versatile",
     "openai": "gpt-4o-mini",
     "gemini": "gemini-2.5-flash",
 }
 
 OPENAI_COMPATIBLE_URLS = {
     "grok": "https://api.x.ai/v1/chat/completions",
+    "groq": "https://api.groq.com/openai/v1/chat/completions",
     "openai": "https://api.openai.com/v1/chat/completions",
 }
 
@@ -40,6 +42,7 @@ def _resolve_api_key(provider: str) -> str:
 
     fallbacks = {
         "grok": ("XAI_API_KEY", "GROK_API_KEY"),
+        "groq": ("GROQ_API_KEY",),
         "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
         "openai": ("OPENAI_API_KEY",),
     }
@@ -76,7 +79,13 @@ def _call_openai_compatible(url: str, api_key: str, model: str, system: str, use
         detail = ""
         try:
             body = response.json()
-            detail = body.get("error", {}).get("message", "")
+            err = body.get("error") if isinstance(body, dict) else None
+            if isinstance(err, dict):
+                detail = str(err.get("message", ""))
+            elif isinstance(err, str):
+                detail = err
+            elif isinstance(body, dict) and "message" in body:
+                detail = str(body["message"])
         except ValueError:
             detail = ""
         suffix = f" ({detail[:120]})" if detail else ""
@@ -140,6 +149,12 @@ def call_llm(system: str, user: str) -> str:
     if not api_key:
         raise LLMError(f"Missing API key for provider '{provider}'. Set LLM_API_KEY in .env.")
 
+    # Auto-route Groq keys (gsk_...) when LLM_PROVIDER was left as 'grok'
+    if provider == "grok" and api_key.startswith("gsk_"):
+        provider = "groq"
+        if not os.getenv("LLM_MODEL", "").strip() or model.startswith("grok-"):
+            model = DEFAULT_MODELS["groq"]
+
     if provider in OPENAI_COMPATIBLE_URLS:
         base_url = os.getenv("LLM_BASE_URL", "").strip() or OPENAI_COMPATIBLE_URLS[provider]
         return _call_openai_compatible(base_url, api_key, model, system, user)
@@ -147,4 +162,4 @@ def call_llm(system: str, user: str) -> str:
     if provider == "gemini":
         return _call_gemini(api_key, model, system, user)
 
-    raise LLMError(f"Unsupported LLM_PROVIDER '{provider}'. Expected one of: grok, gemini, openai.")
+    raise LLMError(f"Unsupported LLM_PROVIDER '{provider}'. Expected one of: grok, groq, gemini, openai.")

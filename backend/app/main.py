@@ -79,10 +79,10 @@ def _run_pipeline(
     """Execute LLM proposal + deterministic verification + deterministic brief build."""
     try:
         proposal = _call_and_parse_proposal(system_prompt, user_prompt)
-    except LLMError:
+    except LLMError as exc:
         return _fallback_response(
             request_text,
-            "AI analysis is currently unavailable. Showing rule-based vague terms and an unconfirmed brief.",
+            f"AI analysis is currently unavailable ({exc}). Showing rule-based vague terms and an unconfirmed brief.",
             preserved_user_points=preserved_user_points,
         )
     except ValueError:
