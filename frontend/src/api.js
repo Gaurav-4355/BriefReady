@@ -2,7 +2,12 @@
  * API client for BriefReady backend.
  */
 
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+const DEFAULT_LOCAL_API =
+  typeof window !== "undefined" && window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8000"
+    : "http://localhost:8000";
+
+const API_URL = (import.meta.env.VITE_API_URL || DEFAULT_LOCAL_API).replace(/\/+$/, "");
 
 async function postJson(path, body) {
   let response;

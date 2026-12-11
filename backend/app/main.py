@@ -28,6 +28,11 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 raw_origins = os.getenv("FRONTEND_URL", "http://localhost:5173")
 allowed_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+# Allow both localhost and 127.0.0.1 during local dev so neither origin triggers CORS blocks.
+if "http://localhost:5173" in allowed_origins and "http://127.0.0.1:5173" not in allowed_origins:
+    allowed_origins.append("http://127.0.0.1:5173")
+if "http://127.0.0.1:5173" in allowed_origins and "http://localhost:5173" not in allowed_origins:
+    allowed_origins.append("http://localhost:5173")
 
 app.add_middleware(
     CORSMiddleware,
