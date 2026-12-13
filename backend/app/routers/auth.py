@@ -75,10 +75,7 @@ def _is_workspace_enabled() -> bool:
 
 
 def _is_debug_setup_enabled() -> bool:
-    if os.getenv("DEBUG_SETUP") is not None:
-        return _env_bool("DEBUG_SETUP", False)
-    env_name = os.getenv("ENVIRONMENT", os.getenv("ENV", "development")).strip().lower()
-    return env_name not in {"prod", "production"}
+    return _env_bool("DEBUG_SETUP", False)
 
 
 def _user_to_out(user: User, db: Session | None = None) -> UserOut:
@@ -319,6 +316,16 @@ def _seed_demo_sandbox(db: Session, today_str: str) -> tuple[User, User, Workspa
         db.commit()
 
     return demo_admin, demo_member, demo_ws
+
+
+def seed_demo_if_empty(db: Session) -> bool:
+    """Seed the sandbox demo workspace on startup when the database has no workspaces yet."""
+    existing = db.scalar(select(Workspace.id).limit(1))
+    if existing is not None:
+        return False
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    _seed_demo_sandbox(db, today_str)
+    return True
 
 
 @router.get("/config")

@@ -290,3 +290,60 @@ def test_demo_admin_and_demo_member_dual_sessions_and_server_rbac(monkeypatch):
         ).status_code
         == 201
     )
+
+
+def test_startup_without_database_url_or_google_client_id_seeds_demo_and_enforces_rbac(
+    monkeypatch, tmp_path
+):
+    """Server boots with SQLite default, creates tables, seeds demo workspace, and guards admin routes."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.setenv("DEMO_LOGIN", "true")
+    monkeypatch.setenv("FEATURE_WORKSPACE", "true")
+
+    assert db.normalize_database_url().startswith("sqlite:///")
+    boot_db = tmp_path / "startup_boot.db"
+    db.configure_engine(f"sqlite:///{boot_db.as_posix()}")
+
+    try:
+        with TestClient(app) as client:
+            cfg = client.get("/api/auth/config")
+            assert cfg.status_code == 200
+            assert cfg.json()["google_client_id"] == ""
+            assert cfg.json()["demo_login_enabled"] is True
+            assert cfg.json()["debug_setup"] is False
+
+            health = client.get("/health")
+            assert health.status_code == 200
+            assert health.json()["db"] == "ok"
+
+            with db.SessionLocal() as session:
+                ws = session.scalar(select(Workspace).where(Workspace.is_demo.is_(True)))
+                assert ws is not None
+
+            # Both Demo Admin and Demo Member can log in and Member is blocked with 403 on admin routes
+            admin_res = client.post("/api/auth/demo", json={"role": "admin"})
+            assert admin_res.status_code == 200
+            assert admin_res.json()["user"]["demo_role"] == "admin"
+
+            member_client = TestClient(app)
+            mem_res = member_client.post("/api/auth/demo", json={"role": "member"})
+            assert mem_res.status_code == 200
+            mem_csrf = mem_res.json()["csrf_token"]
+            assert mem_res.json()["user"]["demo_role"] == "member"
+
+            workspaces = member_client.get("/api/workspaces").json()
+            assert len(workspaces) == 1
+            assert workspaces[0]["my_role"] == "member"
+
+            ws_id = workspaces[0]["id"]
+            assert (
+                member_client.patch(
+                    f"/api/workspaces/{ws_id}",
+                    json={"name": "Hijack"},
+                    headers={"X-CSRF-Token": mem_csrf},
+                ).status_code
+                == 403
+            )
+    finally:
+        db.engine.dispose()

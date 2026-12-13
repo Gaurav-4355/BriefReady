@@ -10,10 +10,16 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
+      - key: DEMO_LOGIN
+        value: "true"
+      - key: FEATURE_WORKSPACE
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
       - key: LLM_PROVIDER
-        value: groq
+        sync: false
       - key: LLM_MODEL
-        value: openai/gpt-oss-120b
+        sync: false
       - key: LLM_API_KEY
         sync: false
       - key: FRONTEND_URL

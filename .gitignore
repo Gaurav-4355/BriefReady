@@ -1,7 +1,12 @@
-# Environment secrets (never commit API keys)
+# Environment secrets & local runtime files (never commit keys, DBs, or logs)
 .env
 .env.*
 !.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
 
 # Python
 .venv/
