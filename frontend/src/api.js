@@ -137,3 +137,86 @@ export function logout() {
 export function logoutAll() {
   return apiRequest("/api/auth/logout-all", { method: "POST" });
 }
+
+// Workspace & RBAC endpoints
+export function listWorkspaces() {
+  return apiRequest("/api/workspaces", { method: "GET" });
+}
+
+export function createWorkspace(name) {
+  return apiRequest("/api/workspaces", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function renameWorkspace(workspaceId, name) {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function deleteWorkspace(workspaceId) {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function listMembers(workspaceId) {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/members`, {
+    method: "GET",
+  });
+}
+
+export function updateMemberRole(workspaceId, memberUserId, role) {
+  return apiRequest(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(memberUserId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }
+  );
+}
+
+export function removeMember(workspaceId, memberUserId) {
+  return apiRequest(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(memberUserId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+export function leaveWorkspace(workspaceId) {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/leave`, {
+    method: "POST",
+  });
+}
+
+export function listInvites(workspaceId) {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/invites`, {
+    method: "GET",
+  });
+}
+
+export function createInvite(workspaceId, email, role = "member") {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/invites`, {
+    method: "POST",
+    body: JSON.stringify({ email, role }),
+  });
+}
+
+export function acceptInvite(token) {
+  return apiRequest("/api/invites/accept", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function updateMySkills(skills) {
+  return apiRequest("/api/users/me/skills", {
+    method: "PATCH",
+    body: JSON.stringify({ skills }),
+  });
+}

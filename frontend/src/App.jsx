@@ -4,11 +4,13 @@ import BriefChecklistTab from "./components/BriefChecklistTab.jsx";
 import ClientAnswerPage from "./components/ClientAnswerPage.jsx";
 import GoogleSignInButton from "./components/GoogleSignInButton.jsx";
 import HighlightedRequest from "./components/HighlightedRequest.jsx";
+import InviteAcceptPage from "./components/InviteAcceptPage.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import QuestionsTab from "./components/QuestionsTab.jsx";
 import ReviewTab from "./components/ReviewTab.jsx";
 import ScopeGuardTab from "./components/ScopeGuardTab.jsx";
 import UserMenu from "./components/UserMenu.jsx";
+import WorkspaceShell from "./components/WorkspaceShell.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 import { cleanEmailOrChat } from "./utils/emailCleaner.js";
 import { buildVaguePreviewSegments, scanVagueWords } from "./utils/vagueScanner.js";
@@ -172,6 +174,7 @@ export default function App() {
   }
 
   if (pathname.startsWith("/workspace") || pathname.startsWith("/invite")) {
+    const isInviteRoute = pathname.startsWith("/invite");
     return (
       <div className="app-shell">
         <header className="topbar">
@@ -187,15 +190,14 @@ export default function App() {
           <UserMenu onOpenBrief={() => navigate("/")} />
         </header>
         <ProtectedRoute onBackToAnonymous={() => navigate("/")}>
-          <section className="panel">
-            <h2>Workspace Ready</h2>
-            <p className="panel-hint">
-              Signed in and protected by server-side httpOnly sessions and CSRF protection.
-            </p>
-            <button type="button" className="btn btn-secondary" onClick={() => navigate("/")}>
-              Back to Brief Analyzer
-            </button>
-          </section>
+          {isInviteRoute ? (
+            <InviteAcceptPage
+              onAccepted={() => navigate("/workspace")}
+              onCancel={() => navigate("/workspace")}
+            />
+          ) : (
+            <WorkspaceShell onBackToBrief={() => navigate("/")} />
+          )}
         </ProtectedRoute>
       </div>
     );
@@ -479,10 +481,10 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
         readiness:
           prev.features?.FEATURE_READINESS_SCORE !== false
             ? computeClientReadiness(
-                updatedBrief,
-                prev.vague_terms,
-                prev.verification_report
-              )
+              updatedBrief,
+              prev.vague_terms,
+              prev.verification_report
+            )
             : null,
       };
     });
@@ -508,10 +510,10 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
         readiness:
           base.features?.FEATURE_READINESS_SCORE !== false
             ? computeClientReadiness(
-                updatedBrief,
-                base.vague_terms,
-                base.verification_report
-              )
+              updatedBrief,
+              base.vague_terms,
+              base.verification_report
+            )
             : null,
       };
     });
@@ -854,9 +856,8 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
                   <div className="vagueness-meter-head">
                     <span className="vagueness-title">Live Vagueness Meter (offline)</span>
                     <span
-                      className={`vagueness-count ${
-                        liveVagueMatches.length > 0 ? "vagueness-warn" : "vagueness-clean"
-                      }`}
+                      className={`vagueness-count ${liveVagueMatches.length > 0 ? "vagueness-warn" : "vagueness-clean"
+                        }`}
                     >
                       vague words found: {liveVagueMatches.length}
                     </span>

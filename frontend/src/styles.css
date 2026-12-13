@@ -1544,3 +1544,235 @@ mark.hl-unclear {
   flex-direction: column;
   gap: 0.85rem;
 }
+
+
+/* Workspaces & RBAC */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.workspace-shell,
+.members-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.workspace-switcher-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.switcher-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.85rem;
+}
+
+.switcher-select-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 240px;
+}
+
+.workspace-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.workspace-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.workspace-active-name {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.stack-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.select-input {
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.role-admin {
+  background: var(--violet-soft);
+  color: var(--violet-dark);
+  border: 1px solid var(--violet);
+}
+
+.role-member {
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+  border: 1px solid var(--teal);
+}
+
+.self-badge {
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.member-list,
+.invite-history-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.member-row,
+.invite-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.member-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.member-email {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--coral-soft);
+  color: var(--ink);
+  border: 1px solid var(--coral);
+}
+
+.skill-chip-readonly {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.chip-remove {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  color: var(--ink);
+  padding: 0 0.15rem;
+}
+
+.invite-link-box {
+  margin-top: 0.85rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--green-soft);
+  border: 1px solid var(--green);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.invite-accept-card {
+  max-width: 560px;
+  margin: 1rem auto;
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: var(--red-dark);
+  border: 1.5px solid var(--red);
+}
+
+.btn-danger-outline:hover {
+  background: var(--red-soft);
+}
+
+.alert-success {
+  background: var(--green-soft);
+  color: var(--green-dark);
+  border: 1px solid var(--green);
+}
+
+.subhead {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+}
