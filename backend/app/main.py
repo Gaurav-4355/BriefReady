@@ -28,7 +28,9 @@ from app.models import (
     ScopeCheckResponse,
 )
 from app.prompts import build_analyze_prompt, build_recheck_prompt, build_scope_check_prompt
+from app.realtime import manager
 from app.routers.auth import router as auth_router
+from app.routers.kanban import router as kanban_router
 from app.routers.workspaces import router as workspaces_router
 from app.scope_guard import build_polite_reply_draft, verify_scope_items
 from app.vague_words import scan_vague_terms
@@ -49,7 +51,10 @@ async def lifespan(app: FastAPI):
     """Ensure local SQLite dev tables exist automatically; Postgres uses Alembic migrations."""
     if normalize_database_url().startswith("sqlite"):
         Base.metadata.create_all(bind=engine)
-    yield
+    try:
+        yield
+    finally:
+        await manager.close_all()
 
 
 app = FastAPI(title="BriefReady API", version="0.3.0", lifespan=lifespan)
@@ -78,6 +83,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(workspaces_router)
+app.include_router(kanban_router)
 
 
 @app.middleware("http")

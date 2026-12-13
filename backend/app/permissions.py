@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_csrf
 from app.db import get_db
-from app.db_models import Membership, User, Workspace
+from app.db_models import Membership, Project, User, Workspace
 
 
 @dataclass(frozen=True)
@@ -106,3 +106,67 @@ def ensure_task_write_allowed(ctx: WorkspaceContext, task_assignee_id: str | Non
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Members can only edit or move tasks assigned to or created by them.",
     )
+
+
+@dataclass(frozen=True)
+class ProjectContext:
+    """Resolved authenticated workspace context plus target project."""
+
+    workspace_ctx: WorkspaceContext
+    project: Project
+
+    @property
+    def user(self) -> User:
+        return self.workspace_ctx.user
+
+    @property
+    def workspace(self) -> Workspace:
+        return self.workspace_ctx.workspace
+
+    @property
+    def membership(self) -> Membership:
+        return self.workspace_ctx.membership
+
+    @property
+    def is_admin(self) -> bool:
+        return self.workspace_ctx.is_admin
+
+
+def resolve_project_context(project_id: str, user: User, db: Session) -> ProjectContext:
+    """Load project and verify user belongs to its parent workspace."""
+    project = db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+    ws_ctx = resolve_workspace_context(project.workspace_id, user, db)
+    return ProjectContext(workspace_ctx=ws_ctx, project=project)
+
+
+def require_project_member(
+    project_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProjectContext:
+    """FastAPI dependency requiring workspace membership for a project."""
+    return resolve_project_context(project_id, user, db)
+
+
+def require_project_member_csrf(
+    project_id: str,
+    user: User = Depends(get_current_user),
+    _csrf=Depends(require_csrf),
+    db: Session = Depends(get_db),
+) -> ProjectContext:
+    """FastAPI dependency requiring workspace membership + valid CSRF token for a project."""
+    return resolve_project_context(project_id, user, db)
+
+
+def require_project_admin_csrf(
+    pctx: ProjectContext = Depends(require_project_member_csrf),
+) -> ProjectContext:
+    """FastAPI dependency requiring admin role + valid CSRF token for a project."""
+    if not pctx.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required for this action.",
+        )
+    return pctx

@@ -142,12 +142,11 @@ def create_session_for_user(
     return session_row, raw_token
 
 
-def get_active_session_from_request(
-    request: Request,
+def get_active_session_from_token(
+    raw_token: str | None,
     db: Session,
 ) -> UserSession | None:
-    """Look up active, non-expired, non-revoked session from br_session cookie."""
-    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    """Look up active, non-expired, non-revoked session from raw session token."""
     if not raw_token:
         return None
     token_hash = hash_token(raw_token)
@@ -159,6 +158,14 @@ def get_active_session_from_request(
     if _as_utc(session_row.expires_at) <= utcnow():
         return None
     return session_row
+
+
+def get_active_session_from_request(
+    request: Request,
+    db: Session,
+) -> UserSession | None:
+    """Look up active, non-expired, non-revoked session from br_session cookie."""
+    return get_active_session_from_token(request.cookies.get(SESSION_COOKIE_NAME), db)
 
 
 def require_auth_session(
