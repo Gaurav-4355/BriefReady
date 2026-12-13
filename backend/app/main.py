@@ -11,16 +11,17 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from app.brief import build_brief
+from app.brief import build_brief, compute_readiness
 from app.llm import LLMError, call_llm
 from app.models import AnalyzeRequest, AnalyzeResponse, LLMProposal, Point, RecheckRequest
 from app.prompts import build_analyze_prompt, build_recheck_prompt
 from app.vague_words import scan_vague_terms
 from app.verify import (
     ensure_standard_decisions,
+    flag_scanner_disagreements,
     merge_vague_terms,
-    verify_points,
     verify_questions,
+    verify_with_report,
 )
 
 load_dotenv()
@@ -52,21 +53,56 @@ app.add_middleware(
 )
 
 
+def _env_flag(name: str, default: bool = True) -> bool:
+    """Parse boolean feature flag from environment variable."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+
+def get_feature_flags() -> dict[str, bool]:
+    """Return active enhancement feature flags (all default on except stretch flags)."""
+    return {
+        "FEATURE_VERIFICATION_REPORT": _env_flag("FEATURE_VERIFICATION_REPORT", True),
+        "FEATURE_NEEDS_REVIEW_BADGE": _env_flag("FEATURE_NEEDS_REVIEW_BADGE", True),
+        "FEATURE_LIVE_VAGUENESS_METER": _env_flag("FEATURE_LIVE_VAGUENESS_METER", True),
+        "FEATURE_WHY_LABEL": _env_flag("FEATURE_WHY_LABEL", True),
+        "FEATURE_READINESS_SCORE": _env_flag("FEATURE_READINESS_SCORE", True),
+        "FEATURE_SCOPE_GUARD": _env_flag("FEATURE_SCOPE_GUARD", True),
+        "FEATURE_EMAIL_CLEANER": _env_flag("FEATURE_EMAIL_CLEANER", True),
+        "FEATURE_CLIENT_ANSWER_PAGE": _env_flag("FEATURE_CLIENT_ANSWER_PAGE", True),
+        "FEATURE_MESSAGE_COMPOSER": _env_flag("FEATURE_MESSAGE_COMPOSER", True),
+        "FEATURE_CHANGE_LOG": _env_flag("FEATURE_CHANGE_LOG", True),
+        "FEATURE_DEMO_MODE": _env_flag("FEATURE_DEMO_MODE", True),
+    }
+
+
 def _fallback_response(
     request_text: str,
     warning: str,
     preserved_user_points: list[Point] | None = None,
 ) -> AnalyzeResponse:
     """Return a safe fallback brief when the LLM is unavailable or returns invalid JSON."""
+    flags = get_feature_flags()
     points = [p for p in (preserved_user_points or []) if p.source == "user_confirmed"]
+    vague_terms = scan_vague_terms(request_text)
     brief_fields, checklist = build_brief(points)
+    readiness = (
+        compute_readiness(brief_fields, vague_terms, None)
+        if flags["FEATURE_READINESS_SCORE"]
+        else None
+    )
     return AnalyzeResponse(
         points=points,
-        vague_terms=scan_vague_terms(request_text),
+        vague_terms=vague_terms,
         questions=[],
         brief=brief_fields,
         checklist=checklist,
         warnings=[warning],
+        verification_report=None,
+        readiness=readiness,
+        features=flags,
     )
 
 
@@ -124,15 +160,30 @@ def _run_pipeline(
                 merged_points.append(user_point)
         combined_points = merged_points
 
-    verified_points, warnings = verify_points(
+    flags = get_feature_flags()
+    verified_points, warnings, report = verify_with_report(
         combined_points,
         request_text=request_text,
         client_answers_text=client_answers_text,
     )
     verified_points = ensure_standard_decisions(verified_points)
+    verified_points = flag_scanner_disagreements(
+        verified_points, proposal.vague_terms, request_text
+    )
+    if not flags["FEATURE_NEEDS_REVIEW_BADGE"]:
+        verified_points = [
+            p.model_copy(update={"needs_human_review": False, "review_reasons": []})
+            for p in verified_points
+        ]
+
     vague_terms = merge_vague_terms(proposal.vague_terms, request_text)
     questions = verify_questions(proposal.questions, verified_points)
     brief_fields, checklist = build_brief(verified_points)
+    readiness = (
+        compute_readiness(brief_fields, vague_terms, report)
+        if flags["FEATURE_READINESS_SCORE"]
+        else None
+    )
 
     return AnalyzeResponse(
         points=verified_points,
@@ -141,13 +192,16 @@ def _run_pipeline(
         brief=brief_fields,
         checklist=checklist,
         warnings=warnings,
+        verification_report=report if flags["FEATURE_VERIFICATION_REPORT"] else None,
+        readiness=readiness,
+        features=flags,
     )
 
 
 @app.get("/health")
-def health_check() -> dict[str, str]:
-    """Return service health status."""
-    return {"status": "ok"}
+def health_check() -> dict[str, object]:
+    """Return service health status and active feature flags."""
+    return {"status": "ok", "features": get_feature_flags()}
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)

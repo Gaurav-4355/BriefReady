@@ -39,6 +39,37 @@ class Point(BaseModel):
     source: Source = "request"
     note: str = ""
     unverified: bool = False
+    needs_human_review: bool = False
+    review_reasons: list[str] = Field(default_factory=list)
+    why_label: str = ""
+
+
+class DowngradedItem(BaseModel):
+    """Details of a single point downgraded during deterministic verification."""
+
+    point_id: str
+    point: str
+    original_label: Label
+    reason: str
+
+
+class VerificationReport(BaseModel):
+    """Deterministic verification counters produced by verify.py."""
+
+    quotes_checked: int = 0
+    quotes_verified: int = 0
+    downgraded_to_missing: int = 0
+    facts_rejected: int = 0
+    downgraded_items: list[DowngradedItem] = Field(default_factory=list)
+
+
+class ReadinessScore(BaseModel):
+    """Deterministic 0-100 brief readiness score and transparent formula."""
+
+    score: int = Field(..., ge=0, le=100)
+    status: Literal["Ready to start", "Ask the client first"]
+    formula: str
+    breakdown: list[dict[str, str | int]] = Field(default_factory=list)
 
 
 class VagueTerm(BaseModel):
@@ -131,3 +162,6 @@ class AnalyzeResponse(BaseModel):
     brief: list[BriefField] = Field(default_factory=list)
     checklist: list[ChecklistItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    verification_report: VerificationReport | None = None
+    readiness: ReadinessScore | None = None
+    features: dict[str, bool] = Field(default_factory=dict)

@@ -2,7 +2,13 @@
 
 import re
 
-from app.models import Point, Question, VagueTerm
+from app.models import (
+    DowngradedItem,
+    Point,
+    Question,
+    VagueTerm,
+    VerificationReport,
+)
 from app.vague_words import scan_vague_terms
 
 MIN_QUOTE_LENGTH = 3
@@ -120,14 +126,19 @@ def _compact_digits(text: str) -> str:
 
 
 def _extract_factual_tokens(text: str) -> list[str]:
-    """Extract URLs, hex colours, currencies, dates, and numeric tokens from text."""
+    """Extract URLs, hex colours, currencies, dates, and numeric tokens without double-counting."""
     norm = normalise(text)
     facts: list[str] = []
+    occupied_spans: list[tuple[int, int]] = []
     for regex in (_URL_RE, _HEX_RE, _CURRENCY_RE, _DATE_RE, _NUMBER_RE):
         for match in regex.finditer(norm):
+            start, end = match.span()
+            if any(start >= s and end <= e for s, e in occupied_spans):
+                continue
             token = match.group(0).strip(".,;)")
             if token and token not in facts:
                 facts.append(token)
+                occupied_spans.append((start, end))
     return facts
 
 
@@ -195,61 +206,199 @@ def ensure_standard_decisions(points: list[Point]) -> list[Point]:
     return augmented
 
 
-def verify_points(
+def verify_with_report(
     points: list[Point],
     request_text: str,
     client_answers_text: str | None = None,
-) -> tuple[list[Point], list[str]]:
-    """Verify every Confirmed or Unclear point against its source text and fact consistency."""
+) -> tuple[list[Point], list[str], VerificationReport]:
+    """Verify points against source text and return deterministic VerificationReport counters."""
     verified: list[Point] = []
     warnings: list[str] = []
     norm_request = normalise(request_text)
 
+    quotes_checked = 0
+    quotes_verified = 0
+    downgraded_to_missing = 0
+    facts_rejected = 0
+    downgraded_items: list[DowngradedItem] = []
+
     for point in points:
         if point.source == "user_confirmed":
-            verified.append(point.model_copy(update={"unverified": False}))
+            verified.append(
+                point.model_copy(
+                    update={
+                        "unverified": False,
+                        "why_label": "Confirmed directly by you via quick-pick or custom answer.",
+                    }
+                )
+            )
             continue
 
         if point.label == "Missing":
-            verified.append(point.model_copy(update={"quote": None, "unverified": False}))
+            is_std = point.id.startswith("std-")
+            why = (
+                "Standard project decision omitted from request; added deterministically."
+                if is_std
+                else "No quote in source text; labelled Missing."
+            )
+            verified.append(
+                point.model_copy(update={"quote": None, "unverified": False, "why_label": why})
+            )
             continue
 
+        quotes_checked += 1
         target_text = client_answers_text if point.source == "client_answer" else request_text
+        source_label = "client answers" if point.source == "client_answer" else "original request"
+
         if not quote_in_text(point.quote, target_text):
-            source_label = "client answers" if point.source == "client_answer" else "original request"
+            downgraded_to_missing += 1
+            reason = f"Quote not found on word boundaries (or <3 chars / stop-words only) in {source_label}."
             warnings.append(
                 f"Unverified quote for '{point.point}' was not found as a valid phrase in {source_label}; downgraded to Missing."
             )
+            downgraded_items.append(
+                DowngradedItem(
+                    point_id=point.id,
+                    point=point.point,
+                    original_label=point.label,
+                    reason=reason,
+                )
+            )
             verified.append(
                 point.model_copy(
-                    update={"label": "Missing", "quote": None, "unverified": True}
+                    update={
+                        "label": "Missing",
+                        "quote": None,
+                        "unverified": True,
+                        "needs_human_review": True,
+                        "review_reasons": [reason],
+                        "why_label": f"Downgraded from {point.label} to Missing: {reason}",
+                    }
                 )
             )
             continue
 
         unmatched_facts = check_fact_consistency(point.point, point.quote or "")
         if unmatched_facts:
+            downgraded_to_missing += 1
+            facts_rejected += len(unmatched_facts)
+            reason = f"Fact consistency check rejected {', '.join(unmatched_facts)} (not present in quote)."
             warnings.append(
                 f"Fact consistency check failed for '{point.point}' (not in quote: {', '.join(unmatched_facts)}); downgraded to Missing."
             )
+            downgraded_items.append(
+                DowngradedItem(
+                    point_id=point.id,
+                    point=point.point,
+                    original_label=point.label,
+                    reason=reason,
+                )
+            )
             verified.append(
                 point.model_copy(
-                    update={"label": "Missing", "quote": None, "unverified": True}
+                    update={
+                        "label": "Missing",
+                        "quote": None,
+                        "unverified": True,
+                        "needs_human_review": True,
+                        "review_reasons": [reason],
+                        "why_label": f"Downgraded from {point.label} to Missing: {reason}",
+                    }
                 )
             )
             continue
+
+        quotes_verified += 1
+        reasons: list[str] = []
+        needs_review = False
 
         if point.label == "Confirmed" and point.source == "request" and norm_request:
             ratio = len(normalise(point.quote or "")) / len(norm_request)
             if ratio > BROAD_QUOTE_RATIO:
                 pct = round(ratio * 100)
+                broad_msg = f"Broad quote covers {pct}% of the request (>80%)."
                 warnings.append(
                     f"Broad quote for '{point.point}' covers {pct}% of the request (>80%); consider narrowing the quote."
                 )
+                needs_review = True
+                reasons.append(broad_msg)
 
-        verified.append(point.model_copy(update={"unverified": False}))
+        if point.label == "Confirmed":
+            why = f"Quote verified word-for-word in {source_label} and passed fact consistency."
+        else:
+            why = f"Quote verified in {source_label}, marked Unclear due to vague or subjective wording."
 
-    return _deduplicate_points(verified), warnings
+        verified.append(
+            point.model_copy(
+                update={
+                    "unverified": False,
+                    "needs_human_review": needs_review,
+                    "review_reasons": reasons,
+                    "why_label": why,
+                }
+            )
+        )
+
+    report = VerificationReport(
+        quotes_checked=quotes_checked,
+        quotes_verified=quotes_verified,
+        downgraded_to_missing=downgraded_to_missing,
+        facts_rejected=facts_rejected,
+        downgraded_items=downgraded_items,
+    )
+    return _deduplicate_points(verified), warnings, report
+
+
+def flag_scanner_disagreements(
+    points: list[Point],
+    ai_vague_terms: list[VagueTerm],
+    request_text: str,
+) -> list[Point]:
+    """Flag points where the AI and rule-based vague-word scanner disagree."""
+    rule_terms = scan_vague_terms(request_text)
+    if not rule_terms:
+        return points
+
+    ai_norm_quotes = {normalise(t.quote) for t in ai_vague_terms if t.quote}
+    missed_rule_terms = [
+        t for t in rule_terms if normalise(t.quote) not in ai_norm_quotes
+    ]
+    if not missed_rule_terms:
+        return points
+
+    updated: list[Point] = []
+    for point in points:
+        if point.label == "Confirmed" and point.quote and point.source == "request":
+            hit = [
+                t.term for t in rule_terms if quote_in_text(t.quote, point.quote)
+            ]
+            if hit:
+                reason = f"AI marked Confirmed, but rule scanner flagged vague word(s): {', '.join(hit)}."
+                existing = list(point.review_reasons)
+                if reason not in existing:
+                    existing.append(reason)
+                updated.append(
+                    point.model_copy(
+                        update={
+                            "needs_human_review": True,
+                            "review_reasons": existing,
+                            "why_label": f"{point.why_label} (Note: rule scanner flagged '{', '.join(hit)}' inside quote.)",
+                        }
+                    )
+                )
+                continue
+        updated.append(point)
+    return updated
+
+
+def verify_points(
+    points: list[Point],
+    request_text: str,
+    client_answers_text: str | None = None,
+) -> tuple[list[Point], list[str]]:
+    """Verify every Confirmed or Unclear point against its source text and fact consistency."""
+    verified, warnings, _ = verify_with_report(points, request_text, client_answers_text)
+    return verified, warnings
 
 
 def merge_vague_terms(ai_terms: list[VagueTerm], request_text: str) -> list[VagueTerm]:

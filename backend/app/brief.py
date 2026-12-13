@@ -1,6 +1,13 @@
 """Deterministic brief and checklist builder (no AI calls)."""
 
-from app.models import BriefField, ChecklistItem, Point
+from app.models import (
+    BriefField,
+    ChecklistItem,
+    Point,
+    ReadinessScore,
+    VagueTerm,
+    VerificationReport,
+)
 
 UNCONFIRMED_VALUE = "To be confirmed"
 
@@ -14,6 +21,25 @@ BRIEF_FIELD_SPEC: list[tuple[str, tuple[str, ...]]] = [
     ("Budget", ("budget",)),
     ("Definition of done", ("done_definition",)),
 ]
+
+FIELD_WEIGHTS: dict[str, int] = {
+    "Deliverable": 20,
+    "Scope / pages": 15,
+    "Features": 15,
+    "Budget": 15,
+    "Deadline": 15,
+    "Content provided by": 10,
+    "Style": 5,
+    "Definition of done": 5,
+}
+
+READINESS_THRESHOLD = 75
+READINESS_FORMULA = (
+    "Sum of confirmed field weights (Deliverable 20, Scope 15, Features 15, "
+    "Budget 15, Deadline 15, Content 10, Style 5, Done 5 = 100), minus 3 pts "
+    "per vague term (max -15) and 5 pts per unverified downgrade (max -15). "
+    "Score >= 75: Ready to start."
+)
 
 
 def _is_verified_confirmed(point: Point) -> bool:
@@ -80,3 +106,44 @@ def build_brief(points: list[Point]) -> tuple[list[BriefField], list[ChecklistIt
         )
 
     return brief_fields, checklist
+
+
+def compute_readiness(
+    brief_fields: list[BriefField],
+    vague_terms: list[VagueTerm],
+    verification_report: VerificationReport | None = None,
+) -> ReadinessScore:
+    """Compute a deterministic 0-100 readiness score from verified brief coverage."""
+    earned = 0
+    breakdown: list[dict[str, str | int]] = []
+
+    for item in brief_fields:
+        weight = FIELD_WEIGHTS.get(item.field, 0)
+        confirmed = item.value.strip() != UNCONFIRMED_VALUE and bool(item.value.strip())
+        points_earned = weight if confirmed else 0
+        earned += points_earned
+        breakdown.append(
+            {
+                "label": item.field,
+                "points": points_earned,
+                "max_points": weight,
+            }
+        )
+
+    vague_penalty = min(15, len(vague_terms) * 3)
+    downgrade_count = verification_report.downgraded_to_missing if verification_report else 0
+    downgrade_penalty = min(15, downgrade_count * 5)
+
+    if vague_penalty:
+        breakdown.append({"label": f"Vague terms ({len(vague_terms)})", "points": -vague_penalty, "max_points": 0})
+    if downgrade_penalty:
+        breakdown.append({"label": f"Downgraded quotes ({downgrade_count})", "points": -downgrade_penalty, "max_points": 0})
+
+    score = max(0, min(100, earned - vague_penalty - downgrade_penalty))
+    status = "Ready to start" if score >= READINESS_THRESHOLD else "Ask the client first"
+    return ReadinessScore(
+        score=score,
+        status=status,
+        formula=READINESS_FORMULA,
+        breakdown=breakdown,
+    )
