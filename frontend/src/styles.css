@@ -24,7 +24,7 @@
   --amber-soft: #fff8e6;
 
   --green: #22c55e;
-  --green-dark: #15803d;
+  --green-dark: #166534;
   --green-soft: #ecfdf3;
 
   --red: #ef4444;
@@ -67,7 +67,30 @@ body {
 .app-shell {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
+  padding: 1rem 0.75rem 2rem;
+}
+
+@media (min-width: 640px) {
+  .app-shell {
+    padding: 1.25rem 1rem 2rem;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 100;
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px;
+  background: var(--violet-dark);
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
 }
 
 .topbar {
@@ -75,8 +98,43 @@ body {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.85rem;
   margin-bottom: 1.25rem;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.sample-select {
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 12px;
+  border: 1.5px solid #c4b5fd;
+  background: var(--violet-soft);
+  color: var(--violet-dark);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toast-banner {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: calc(100vw - 2rem);
+  z-index: 60;
+  padding: 0.75rem 1.1rem;
+  border-radius: 12px;
+  background: #1a202c;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.92rem;
+  box-shadow: 0 10px 25px rgba(26, 32, 44, 0.22);
 }
 
 .brand-group {
@@ -125,11 +183,18 @@ body {
 }
 
 .panel {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 1.25rem;
+  padding: 1rem;
   box-shadow: 0 8px 28px rgba(26, 32, 44, 0.05);
+}
+
+@media (min-width: 640px) {
+  .panel {
+    padding: 1.25rem;
+  }
 }
 
 .panel-header-row {
@@ -203,6 +268,8 @@ body {
 .text-input,
 .brief-field-input {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   font: inherit;
   font-size: max(1rem, 1em);
   padding: 0.75rem 0.85rem;
@@ -370,22 +437,82 @@ mark.hl-unclear {
   border-radius: 4px;
 }
 
-.loading-strip {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.loading-stages {
   margin-top: 0.9rem;
-  padding: 0.75rem 0.9rem;
+  padding: 0.8rem 0.95rem;
   border-radius: 12px;
   background: var(--violet-soft);
   color: var(--violet-dark);
-  font-weight: 600;
   font-size: 0.9rem;
 }
 
-.loading-strip progress {
+.loading-stage-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 700;
+}
+
+.loading-stage-header progress {
   width: 96px;
   accent-color: var(--violet);
+}
+
+.stage-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+.stage-done {
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
+.stage-active {
+  color: var(--violet-dark);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.stage-pending {
+  color: var(--muted);
+}
+
+.how-to-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+
+.how-to-title {
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 0.15rem;
+}
+
+.alert-with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.question-card-confirmed {
+  border-color: #bbf7d0;
+  background: #fafffb;
 }
 
 .privacy-note {
@@ -417,16 +544,25 @@ mark.hl-unclear {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
   flex: none;
   min-height: 44px;
-  padding: 0.6rem 0.95rem;
+  padding: 0.55rem 0.65rem;
   border: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .tab-btn {
+    gap: 0.45rem;
+    padding: 0.6rem 0.95rem;
+    font-size: 0.95rem;
+  }
 }
 
 .tab-btn[aria-selected="true"] {

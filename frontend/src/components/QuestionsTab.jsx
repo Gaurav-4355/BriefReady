@@ -19,6 +19,7 @@ export default function QuestionsTab({
   const pointsById = Object.fromEntries((points || []).map((p) => [p.id, p]));
 
   const handleSelectChoice = (questionId, choice) => {
+    setOtherInputs((prev) => ({ ...prev, [questionId]: "" }));
     setDraftAnswers((prev) => ({ ...prev, [questionId]: choice }));
   };
 
@@ -54,7 +55,7 @@ export default function QuestionsTab({
         <div>
           <h2 className="panel-heading">Clarification questions</h2>
           <p className="panel-hint">
-            Pick a suggested answer or type your own, then click <strong>Confirm</strong> to add it to the brief.
+            Pick a suggested answer or type your own, then click <strong>Confirm</strong> to lock it into the brief.
           </p>
         </div>
         <button
@@ -83,12 +84,15 @@ export default function QuestionsTab({
             const isConfirmedByUser = linkedPoint?.label === "Confirmed";
 
             return (
-              <li key={question.id} className="question-card">
+              <li
+                key={question.id}
+                className={`question-card ${isConfirmedByUser ? "question-card-confirmed" : ""}`}
+              >
                 <div className="question-top">
                   <span className={`prio-badge ${prio.className}`}>{prio.label}</span>
                   {linkedPoint && (
                     <span className="linked-point">
-                      Resolves: <strong>{linkedPoint.point}</strong>
+                      Category: <strong>{linkedPoint.category.replace("_", " ")}</strong>
                     </span>
                   )}
                 </div>
@@ -98,7 +102,7 @@ export default function QuestionsTab({
                 {question.choices && question.choices.length > 0 && (
                   <div className="choices-row" role="group" aria-label={`Suggested answers for ${question.text}`}>
                     {question.choices.map((choice) => {
-                      const active = selected === choice && otherValue !== choice;
+                      const active = selected === choice && !otherValue;
                       return (
                         <button
                           key={choice}
