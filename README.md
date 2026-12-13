@@ -108,6 +108,18 @@ Deployment manifests are included ([render.yaml](render.yaml) and [frontend/verc
    - Env Var: `VITE_API_URL=https://<your-render-service>.onrender.com`
    - Redeploy once after setting `VITE_API_URL`, and make sure Render's `FRONTEND_URL` matches your exact Vercel URL (`https://...`).
 
+## Evaluation & Verification
+
+See [docs/EVAL.md](docs/EVAL.md) for real evaluation results from `backend/eval/run_eval.py` across 20 gold requests (`backend/eval/gold.json`).
+
+## Feature Flags
+
+All enhancement features default to `true` and can be toggled off via environment variables in `.env` (or `VITE_FEATURE_*` on the frontend):
+- `FEATURE_VERIFICATION_REPORT`, `FEATURE_NEEDS_REVIEW_BADGE`, `FEATURE_LIVE_VAGUENESS_METER`, `FEATURE_WHY_LABEL`, `FEATURE_READINESS_SCORE`
+- `FEATURE_SCOPE_GUARD` (Change request check tab + `/api/scope-check`)
+- `FEATURE_EMAIL_CLEANER`, `FEATURE_CLIENT_ANSWER_PAGE` (`/client` URL-fragment reply page), `FEATURE_MESSAGE_COMPOSER`, `FEATURE_CHANGE_LOG`
+- `FEATURE_DEMO_MODE` (`Demo mode: sample analysis, not live AI` for built-in samples when no key is available)
+
 ## Tools Used & AI-Assistance Disclosure
 
 - **Stack**: React (Vite), FastAPI, Pydantic v2, slowapi, httpx, pytest, Groq / xAI Grok / Gemini / OpenAI-compatible LLM adapter (`backend/app/llm.py`).
