@@ -4,7 +4,7 @@ import json
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -13,8 +13,18 @@ from slowapi.util import get_remote_address
 
 from app.brief import build_brief, compute_readiness
 from app.llm import LLMError, call_llm
-from app.models import AnalyzeRequest, AnalyzeResponse, LLMProposal, Point, RecheckRequest
-from app.prompts import build_analyze_prompt, build_recheck_prompt
+from app.models import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    LLMProposal,
+    Point,
+    RecheckRequest,
+    ScopeCheckProposal,
+    ScopeCheckRequest,
+    ScopeCheckResponse,
+)
+from app.prompts import build_analyze_prompt, build_recheck_prompt, build_scope_check_prompt
+from app.scope_guard import build_polite_reply_draft, verify_scope_items
 from app.vague_words import scan_vague_terms
 from app.verify import (
     ensure_standard_decisions,
@@ -228,4 +238,52 @@ def recheck_request(request: Request, payload: RecheckRequest) -> AnalyzeRespons
         request_text=payload.request_text,
         client_answers_text=payload.client_answers_text,
         preserved_user_points=user_confirmed,
+    )
+
+
+@app.post("/api/scope-check", response_model=ScopeCheckResponse)
+@limiter.limit("20/minute")
+def scope_check(request: Request, payload: ScopeCheckRequest) -> ScopeCheckResponse:
+    """Compare a later client message against the confirmed brief."""
+    if not get_feature_flags()["FEATURE_SCOPE_GUARD"]:
+        raise HTTPException(status_code=404, detail="Scope guard feature is disabled.")
+
+    system_prompt, user_prompt = build_scope_check_prompt(
+        payload.change_request_text,
+        payload.request_text,
+        payload.client_answers_text,
+        payload.confirmed_brief,
+    )
+
+    proposal_items = []
+    warnings: list[str] = []
+    try:
+        for _attempt in range(2):
+            raw_text = call_llm(system_prompt, user_prompt)
+            try:
+                parsed = json.loads(raw_text)
+                proposal = ScopeCheckProposal.model_validate(parsed)
+                proposal_items = proposal.items
+                break
+            except (json.JSONDecodeError, ValidationError, TypeError):
+                proposal_items = []
+        else:
+            warnings.append("AI returned an invalid format twice; showing items for manual review.")
+    except LLMError as exc:
+        warnings.append(f"AI scope check unavailable ({exc}); flagged message for manual review.")
+
+    verified_items, verify_warnings = verify_scope_items(
+        proposal_items,
+        change_request_text=payload.change_request_text,
+        request_text=payload.request_text,
+        client_answers_text=payload.client_answers_text,
+        confirmed_brief=payload.confirmed_brief,
+    )
+    warnings.extend(verify_warnings)
+    reply_draft = build_polite_reply_draft(verified_items)
+
+    return ScopeCheckResponse(
+        items=verified_items,
+        reply_draft=reply_draft,
+        warnings=warnings,
     )

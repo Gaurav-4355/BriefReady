@@ -165,3 +165,60 @@ class AnalyzeResponse(BaseModel):
     verification_report: VerificationReport | None = None
     readiness: ReadinessScore | None = None
     features: dict[str, bool] = Field(default_factory=dict)
+
+
+ScopeClassification = Literal[
+    "Already in scope",
+    "New / not in the confirmed brief",
+    "Conflicts with a confirmed item",
+    "Needs discussion",
+]
+
+
+class ScopeItem(BaseModel):
+    """A single requested change evaluated against the confirmed brief."""
+
+    id: str = Field(..., min_length=1)
+    item: str = Field(..., min_length=1)
+    classification: ScopeClassification
+    new_quote: str | None = None
+    brief_quote: str | None = None
+    brief_field: str | None = None
+    reason: str = ""
+
+
+class ScopeCheckProposal(BaseModel):
+    """Schema expected from LLM for change-request scope analysis."""
+
+    items: list[ScopeItem] = Field(default_factory=list)
+
+
+class ScopeCheckRequest(BaseModel):
+    """Request payload for POST /api/scope-check."""
+
+    change_request_text: str = Field(..., min_length=5, max_length=6000)
+    request_text: str = Field(..., min_length=5, max_length=6000)
+    client_answers_text: str = Field(default="", max_length=6000)
+    confirmed_brief: list[BriefField] = Field(default_factory=list)
+
+    @field_validator("change_request_text", "request_text")
+    @classmethod
+    def validate_meaningful(cls, value: str) -> str:
+        cleaned = _sanitize_text(value)
+        if len(cleaned.strip()) < 5 or len(re.findall(r"\w", cleaned)) < 3:
+            raise ValueError("Text must contain at least 5 characters and meaningful words.")
+        return cleaned
+
+    @field_validator("client_answers_text")
+    @classmethod
+    def sanitize_answers(cls, value: str) -> str:
+        return _sanitize_text(value)
+
+
+class ScopeCheckResponse(BaseModel):
+    """Response payload for POST /api/scope-check."""
+
+    items: list[ScopeItem] = Field(default_factory=list)
+    reply_draft: str = ""
+    warnings: list[str] = Field(default_factory=list)
+    demo_mode: bool = False
