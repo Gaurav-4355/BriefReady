@@ -628,6 +628,18 @@ mark.hl-unclear {
   color: var(--red-dark);
 }
 
+.alert-waking {
+  background: var(--violet-soft);
+  border-color: #c4b5fd;
+  color: var(--violet-dark);
+}
+
+.alert-demo {
+  background: var(--teal-soft);
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+
 /* Review Tab */
 .stats-row {
   display: flex;

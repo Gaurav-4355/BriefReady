@@ -9,6 +9,14 @@ const DEFAULT_LOCAL_API =
 
 const API_URL = (import.meta.env.VITE_API_URL || DEFAULT_LOCAL_API).replace(/\/+$/, "");
 
+export async function checkHealth() {
+  const response = await fetch(`${API_URL}/health`, { method: "GET" });
+  if (!response.ok) {
+    throw new Error(`Server health check returned ${response.status}`);
+  }
+  return response.json();
+}
+
 async function postJson(path, body) {
   let response;
   try {

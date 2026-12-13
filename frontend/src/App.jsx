@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { analyzeRequest, checkScopeChange, recheckRequest } from "./api.js";
+import { analyzeRequest, checkHealth, checkScopeChange, recheckRequest } from "./api.js";
 import BriefChecklistTab from "./components/BriefChecklistTab.jsx";
 import ClientAnswerPage from "./components/ClientAnswerPage.jsx";
 import HighlightedRequest from "./components/HighlightedRequest.jsx";
@@ -178,6 +178,7 @@ function BriefReadyWorkspace() {
   const [requestError, setRequestError] = useState("");
   const [recheckError, setRecheckError] = useState("");
   const [apiError, setApiError] = useState("");
+  const [serverState, setServerState] = useState("checking"); // "checking" | "waking" | "ready" | "offline"
   const [toastMessage, setToastMessage] = useState("");
   const [selectedSampleId, setSelectedSampleId] = useState("");
 
@@ -187,6 +188,25 @@ function BriefReadyWorkspace() {
   const toastTimerRef = useRef(null);
 
   const baseId = useId();
+
+  const pingServer = async () => {
+    setServerState("checking");
+    const slowTimer = setTimeout(() => {
+      setServerState((prev) => (prev === "checking" ? "waking" : prev));
+    }, 1000);
+    try {
+      await checkHealth();
+      setServerState("ready");
+    } catch {
+      setServerState("offline");
+    } finally {
+      clearTimeout(slowTimer);
+    }
+  };
+
+  useEffect(() => {
+    pingServer();
+  }, []);
 
   useEffect(() => {
     try {
@@ -616,6 +636,29 @@ function BriefReadyWorkspace() {
       {toastMessage && (
         <div className="toast-banner" role="status" aria-live="polite">
           {toastMessage}
+        </div>
+      )}
+
+      {serverState === "waking" && (
+        <div className="alert-banner alert-waking" role="status" aria-live="polite">
+          Waking up the server, this can take up to a minute...
+        </div>
+      )}
+
+      {serverState === "offline" && (
+        <div className="alert-banner alert-warning alert-with-action" role="status">
+          <span>
+            Backend server is currently unreachable. You can still use the offline Live Vagueness Meter or retry connecting.
+          </span>
+          <button type="button" className="btn btn-small btn-secondary" onClick={pingServer}>
+            Retry server
+          </button>
+        </div>
+      )}
+
+      {analysis?.demo_mode && (
+        <div className="alert-banner alert-demo" role="status">
+          <strong>Demo mode: sample analysis, not live AI.</strong> All quotes and brief fields below are still verified by deterministic code.
         </div>
       )}
 
