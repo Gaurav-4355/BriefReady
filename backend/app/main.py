@@ -1,5 +1,6 @@
 """FastAPI entrypoint for BriefReady."""
 
+from contextlib import asynccontextmanager
 import json
 import os
 
@@ -7,12 +8,14 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 
 from app.brief import build_brief, compute_readiness
+from app.db import check_db_health, engine, normalize_database_url
+from app.db_models import Base
 from app.demo_data import DEMO_BANNER, get_demo_proposal
+from app.limiter import limiter
 from app.llm import LLMError, call_llm
 from app.models import (
     AnalyzeRequest,
@@ -25,6 +28,7 @@ from app.models import (
     ScopeCheckResponse,
 )
 from app.prompts import build_analyze_prompt, build_recheck_prompt, build_scope_check_prompt
+from app.routers.auth import router as auth_router
 from app.scope_guard import build_polite_reply_draft, verify_scope_items
 from app.vague_words import scan_vague_terms
 from app.verify import (
@@ -38,9 +42,16 @@ from app.verify import (
 
 load_dotenv()
 
-limiter = Limiter(key_func=get_remote_address)
 
-app = FastAPI(title="BriefReady API", version="0.2.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Ensure local SQLite dev tables exist automatically; Postgres uses Alembic migrations."""
+    if normalize_database_url().startswith("sqlite"):
+        Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(title="BriefReady API", version="0.3.0", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
@@ -59,10 +70,12 @@ if "http://127.0.0.1:5173" in allowed_origins and "http://localhost:5173" not in
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
 )
+
+app.include_router(auth_router)
 
 
 @app.middleware("http")
@@ -249,8 +262,16 @@ def _run_pipeline(
 
 @app.get("/health")
 def health_check() -> dict[str, object]:
-    """Return service health status and active feature flags."""
-    return {"status": "ok", "features": get_feature_flags()}
+    """Return service health status, DB connectivity, and active feature/auth config."""
+    db_ok = check_db_health()
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "db": "ok" if db_ok else "error",
+        "features": get_feature_flags(),
+        "google_client_id": os.getenv("GOOGLE_CLIENT_ID", "").strip(),
+        "demo_login": os.getenv("DEMO_LOGIN", "false").strip().lower()
+        in {"1", "true", "yes", "on"},
+    }
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
