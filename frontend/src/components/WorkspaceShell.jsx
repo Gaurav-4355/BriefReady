@@ -9,6 +9,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import BoardWorkspace from "./BoardWorkspace.jsx";
 import MembersPanel from "./MembersPanel.jsx";
+import MetricsDashboard from "./MetricsDashboard.jsx";
 
 export default function WorkspaceShell({
   initialWorkspaceId = null,
@@ -277,6 +278,15 @@ export default function WorkspaceShell({
             >
               Members &amp; Skills
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSection === "metrics"}
+              className={`tab-btn ${activeSection === "metrics" ? "tab-active" : ""}`}
+              onClick={() => setActiveSection("metrics")}
+            >
+              Progress &amp; Contribution
+            </button>
           </div>
 
           {activeSection === "board" ? (
@@ -284,6 +294,11 @@ export default function WorkspaceShell({
               workspace={selectedWorkspace}
               currentUser={user}
               selectedProjectId={initialProjectId}
+            />
+          ) : activeSection === "metrics" ? (
+            <MetricsDashboard
+              workspace={selectedWorkspace}
+              initialProjectId={initialProjectId}
             />
           ) : (
             <MembersPanel

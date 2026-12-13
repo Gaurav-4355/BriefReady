@@ -392,3 +392,34 @@ export function approveWaitingConversion(taskId, payload) {
     body: JSON.stringify(payload),
   });
 }
+
+// Recorded-activity metrics endpoints
+function buildMetricsQuery(start, end) {
+  const params = new URLSearchParams();
+  if (start) params.set("start", start);
+  if (end) params.set("end", end);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export function fetchWorkspaceMetrics(workspaceId, start = "", end = "") {
+  return apiRequest(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/metrics${buildMetricsQuery(start, end)}`,
+    { method: "GET" }
+  );
+}
+
+export function fetchProjectMetrics(projectId, start = "", end = "") {
+  return apiRequest(
+    `/api/projects/${encodeURIComponent(projectId)}/metrics${buildMetricsQuery(start, end)}`,
+    { method: "GET" }
+  );
+}
+
+export function buildMetricsCsvUrl({ workspaceId, projectId, start = "", end = "" }) {
+  const qs = buildMetricsQuery(start, end);
+  if (projectId) {
+    return `${API_URL}/api/projects/${encodeURIComponent(projectId)}/metrics/csv${qs}`;
+  }
+  return `${API_URL}/api/workspaces/${encodeURIComponent(workspaceId)}/metrics/csv${qs}`;
+}
