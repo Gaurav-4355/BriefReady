@@ -5,8 +5,8 @@
 | Service | Purpose | Configuration / Notes |
 | --- | --- | --- |
 | Configured LLM API (`backend/app/llm.py`) | Proposes brief points, client questions, scope classification, and verified-point task breakdowns | Default `.env.example`: `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b`. Also supports `grok`, `gemini`, `openai`, plus Demo Mode fallback (`FEATURE_DEMO_MODE=true`). |
-| Google Identity Services | Optional OAuth ID-token sign-in for team workspaces | Verified server-side via `google-auth` (`GOOGLE_CLIENT_ID`). Anonymous `/` mode needs no sign-in. |
-| PostgreSQL (Neon / managed Postgres) | Persistence for workspaces, RBAC, Kanban boards, time entries, activity, and audit logs | Configured via `DATABASE_URL` with SQLAlchemy connection pooling; tests run on in-memory SQLite. |
+| Google Identity Services | Optional OAuth ID-token sign-in for team workspaces (enabled only when `GOOGLE_CLIENT_ID` is set) | Verified server-side via `google-auth` (`GOOGLE_CLIENT_ID`). Hidden when unconfigured. |
+| SQLite (default) / PostgreSQL (optional) | Demo workspace defaults to temporary local SQLite (resets on restart); PostgreSQL (`DATABASE_URL` + Alembic) supported optionally | Anonymous `/` analyzer stores nothing on the server. |
 | Render | Hosts the Python FastAPI backend + WebSockets | `render.yaml` |
 | Vercel | Hosts the React SPA and proxies `/api/*` + `/health` same-site | `frontend/vercel.json` |
 

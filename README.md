@@ -44,34 +44,35 @@ Copy `.env.example` to `.env` before starting:
 | `VITE_API_URL` | Frontend | Backend base URL (`""` uses Vercel `/api/*` same-site proxy) | `http://localhost:8000` |
 | `VITE_WS_URL` | Frontend | Optional explicit WebSocket host (`wss://...`) | *(optional)* |
 | `VITE_GOOGLE_CLIENT_ID` | Frontend | Optional local override (client ID is fetched from `/api/auth/config`) | *(optional)* |
-| `SESSION_SECRET` | Backend | Random secret for HMAC session token hashing | `change-me...` |
+| `SESSION_SECRET` | Backend | Random secret for HMAC session token hashing (`generateValue: true` on Render) | `change-me...` |
 | `FEATURE_WORKSPACE` | Backend | Toggle workspace/auth routes (`false` keeps `/` only) | `true` |
-| `DEBUG_SETUP` | Backend | Expose dev-only `/api/auth/setup-status` diagnostics | `true` (dev) |
+| `DEBUG_SETUP` | Backend | Opt-in dev-only `/api/auth/setup-status` diagnostics | `false` |
 
-## Setup: Google OAuth & PostgreSQL
+## Quick Start & Demo Storage Notice
 
-1. **Google Cloud Console:** See [docs/GOOGLE_SETUP.md](docs/GOOGLE_SETUP.md). Add `GOOGLE_CLIENT_ID` in backend `.env` (single runtime source of truth served by `GET /api/auth/config`), and add `http://localhost:5173`, `http://127.0.0.1:5173`, and your Vercel domain under **Authorized JavaScript origins**.
-2. **PostgreSQL (`DATABASE_URL`) & Migrations:**
-   ```bash
-   cd backend
-   python -m venv .venv
-   # Windows: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
-   pip install -r requirements.txt
-   alembic upgrade head
-   uvicorn app.main:app --reload --port 8000
-   ```
-3. **Frontend (Vite):**
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-4. **Demo Sandbox Login:** Set `DEMO_LOGIN=true` in `.env` (keep `false` unless testing/demoing) to expose **Demo as Admin** and **Demo as Member** plus the header **Switch demo role** button inside the daily-reset sandbox workspace. See [docs/DECISIONS.md](docs/DECISIONS.md).
+- **Anonymous Brief Analyzer (`/`):** Stores **nothing on the server**. Pasted requests are only analyzed and returned to the browser.
+- **Workspace Demo Mode (`/workspace`):** When `DATABASE_URL` is unset, BriefReady defaults to a temporary local SQLite database that auto-creates tables on startup, seeds the demo workspace if empty, and **resets on restart** (and daily).
+- **Google Sign-In (Optional):** Enabled **only** when `GOOGLE_CLIENT_ID` is configured ([docs/GOOGLE_SETUP.md](docs/GOOGLE_SETUP.md)). When unset, end users see only **Demo as Admin** and **Demo as Member** without broken configuration warnings.
+- **PostgreSQL (Optional):** Supported whenever `DATABASE_URL` is provided; Alembic migrations stay in `backend/alembic/` (`alembic upgrade head`).
 
-## Deployment (Render + Vercel Same-Site Cookies)
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
 
-- **Backend (Render):** Defined in [render.yaml](render.yaml). Set `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `LLM_API_KEY`, `FRONTEND_URL=https://<your-app>.vercel.app`. Health endpoint `/health` checks DB connectivity (`db: ok|error`).
-- **Frontend (Vercel):** [frontend/vercel.json](frontend/vercel.json) rewrites `/api/(.*)` and `/health` to the Render backend so `br_session` (`HttpOnly`, `SameSite=Lax`, `Secure`) and `br_csrf` work on the same origin without third-party cookie restrictions, and sets strict CSP + security headers.
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Deployment (Render + Vercel Zero-Config Demo)
+
+- **Backend (Render):** Defined in [render.yaml](render.yaml) (`DEMO_LOGIN=true`, `FEATURE_WORKSPACE=true`, `SESSION_SECRET` auto-generated, `LLM_*` and `FRONTEND_URL` synced in Render). No `DATABASE_URL` or `GOOGLE_CLIENT_ID` is required — SQLite tables and sample demo data initialize automatically on startup. Verify live deploys with `python scripts/smoke_test.py https://<your-render-service>.onrender.com`.
+- **Frontend (Vercel):** [frontend/vercel.json](frontend/vercel.json) rewrites `/api/(.*)` and `/health` to the Render backend so `br_session` (`HttpOnly`, `SameSite=Lax`, `Secure`) and `br_csrf` work on the same origin, with `Cross-Origin-Opener-Policy: same-origin-allow-popups` and CSP configured.
 
 ## Verification, Load Test & Security Audits
 

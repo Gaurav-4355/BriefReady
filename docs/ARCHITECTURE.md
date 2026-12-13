@@ -51,7 +51,9 @@ flowchart TD
 
 ### Security & Privacy Boundaries
 
-- **Anonymous `/` route**: Never reads or writes to the database; pasted text is never logged.
+- **Anonymous `/` route**: Stores nothing on the server; pasted text is never logged.
+- **Workspace demo mode (`/workspace`)**: Uses a temporary local SQLite database by default (when `DATABASE_URL` is unset) that creates tables on startup, seeds sample demo data when empty, and resets on restart. PostgreSQL (`DATABASE_URL` + Alembic) is optional when configured.
+- **Optional Google Sign-In**: Google button is shown only when `GOOGLE_CLIENT_ID` is configured; otherwise **Demo as Admin** and **Demo as Member** sessions are offered.
 - **Consent-gated brief persistence**: Signed-in users can save a verified brief to a workspace via `POST /api/workspaces/{id}/projects/from-brief` ONLY when `consent_stored_text=true`.
 - **Admin approval gate**: `POST /api/projects/{id}/task-suggestions/generate` creates `pending_approval` rows ONLY from code-verified `Confirmed` points (`Unclear`/`Missing` become `Waiting for client` cards). Cards become live board items only after `POST /api/projects/{id}/task-suggestions/approve` succeeds for a workspace admin.
 - **Audit trail**: Role changes, invites, project deletions, workspace deletions, and account deletions append to `audit_log`; card mutations append to `activity_log`.

@@ -69,12 +69,12 @@ function mockFetchSequence(configBody, meStatus = 401, meBody = { detail: "Unaut
 }
 
 describe("Task 1 & Auth Diagnostics UI", () => {
-  it("blocks protected content when signed out and supports Demo as Admin / Member buttons", async () => {
+  it("blocks protected content when signed out and shows clean Demo Admin / Member flow without broken warnings", async () => {
     mockFetchSequence({
       google_client_id: "",
       demo_login_enabled: true,
       workspace_enabled: true,
-      debug_setup: true,
+      debug_setup: false,
     });
 
     render(
@@ -88,8 +88,11 @@ describe("Task 1 & Auth Diagnostics UI", () => {
     await waitFor(() =>
       expect(screen.getByText(/Sign in to open Workspaces & Boards/i)).toBeInTheDocument()
     );
-    expect(screen.getByText(/Google Sign-In not configured on server/i)).toBeInTheDocument();
-    expect(screen.getByText(/Setup status/i)).toBeInTheDocument();
+    expect(screen.getByText(/Demo workspace:/i)).toBeInTheDocument();
+    expect(screen.getByText(/sample data, resets on restart\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/unconfigured/i)).toBeNull();
+    expect(screen.queryByText(/not configured on server/i)).toBeNull();
+    expect(screen.queryByText(/Setup status/i)).toBeNull();
     expect(screen.queryByText("Secret Workspace")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Demo as Member" }));

@@ -8,9 +8,9 @@
 - **Decision:** `brief.py` builds the 8 fixed fields, checklist, and `0–100` readiness score strictly from verified `Confirmed` points and defaults unresolved fields to `"To be confirmed"`.
 - **Trade-off:** Output phrasing stays close to the client's literal wording rather than polished marketing prose, keeping accountability and evidence traceable.
 
-## 3. PostgreSQL (`DATABASE_URL`) for the Workspace Module, Zero Storage for Anonymous `/`
-- **Decision:** SQLAlchemy 2.x + Alembic manage relational workspace entities (`users`, `sessions`, `workspaces`, `memberships`, `invites`, `projects`, `tasks`, `task_checklist_items`, `comments`, `time_entries`, `activity_log`, `audit_log`), while anonymous `/` stays stateless. Tests use isolated in-memory SQLite (`conftest.py`).
-- **Trade-off:** Relational foreign keys and cascade deletes enforce RBAC and time-entry overlap integrity at the storage boundary, at the cost of maintaining `StringListType` dialect compatibility between PostgreSQL `ARRAY(Text)` and SQLite JSON text.
+## 3. Temporary SQLite Demo Default (`DATABASE_URL` Optional) & Zero Storage for Anonymous `/`
+- **Decision:** When `DATABASE_URL` is unset (default live demo setup on Render), the backend falls back cleanly to SQLite, creates tables on startup, and seeds the sandbox demo workspace if the database is empty. PostgreSQL + Alembic migrations remain supported when `DATABASE_URL` is provided. Anonymous `/` stores nothing on the server.
+- **Trade-off:** Render free-tier instances restart cleanly with sample demo data without needing external Postgres provisioning or migration build steps, while ephemeral demo workspace edits reset on restart (and daily). Google sign-in stays optional and appears only when `GOOGLE_CLIENT_ID` is set.
 
 ## 4. Server-Side Hashed Sessions + Double-Submit CSRF
 - **Decision:** `POST /api/auth/google` verifies the Google ID token (`google-auth`), stores SHA-256(`raw_token`) in `sessions`, sets an `HttpOnly`, `SameSite=Lax`, `Secure` (HTTPS) `br_session` cookie, and pairs it with a `br_csrf` cookie + `X-CSRF-Token` header on all mutations.

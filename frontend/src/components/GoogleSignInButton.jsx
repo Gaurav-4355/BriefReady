@@ -61,7 +61,7 @@ function classifyGsiClientError(err) {
   };
 }
 
-export default function GoogleSignInButton({ showUnconfiguredHint = false }) {
+export default function GoogleSignInButton() {
   const {
     googleClientId,
     signInWithGoogle,
@@ -155,15 +155,7 @@ export default function GoogleSignInButton({ showUnconfiguredHint = false }) {
   }, [googleClientId, signInWithGoogle, setAuthError, setAuthErrorCode, setGsiLoaded]);
 
   if (!googleClientId) {
-    if (!showUnconfiguredHint) return null;
-    return (
-      <div className="setup-warning-box" role="note">
-        <strong>Google Sign-In not configured on server:</strong> Set{" "}
-        <code>GOOGLE_CLIENT_ID</code> in <code>.env</code> and add{" "}
-        <code>{typeof window !== "undefined" ? window.location.origin : "http://localhost:5173"}</code>{" "}
-        under Authorized JavaScript origins (see <code>docs/GOOGLE_SETUP.md</code>).
-      </div>
-    );
+    return null;
   }
 
   if (scriptFailed) {

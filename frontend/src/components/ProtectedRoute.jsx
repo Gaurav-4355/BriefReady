@@ -3,7 +3,15 @@ import GoogleSignInButton from "./GoogleSignInButton.jsx";
 import SetupStatusPanel from "./SetupStatusPanel.jsx";
 
 export default function ProtectedRoute({ children, onBackToAnonymous }) {
-  const { user, authLoading, demoLoginEnabled, workspaceEnabled, signInDemo, authError } = useAuth();
+  const {
+    user,
+    authLoading,
+    googleClientId,
+    demoLoginEnabled,
+    workspaceEnabled,
+    signInDemo,
+    authError,
+  } = useAuth();
   const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:5173";
 
   if (!workspaceEnabled) {
@@ -36,7 +44,7 @@ export default function ProtectedRoute({ children, onBackToAnonymous }) {
       <section className="panel protected-gate" aria-labelledby="auth-gate-heading">
         <h2 id="auth-gate-heading">Sign in to open Workspaces &amp; Boards</h2>
         <p className="panel-hint">
-          The anonymous brief analyzer stays open without sign-in. Sign in with Google or try the daily-reset demo sandbox as an Admin or Member.
+          The anonymous brief analyzer stays open without sign-in.
         </p>
 
         {authError && (
@@ -45,7 +53,13 @@ export default function ProtectedRoute({ children, onBackToAnonymous }) {
           </div>
         )}
 
-        <GoogleSignInButton showUnconfiguredHint />
+        {googleClientId && <GoogleSignInButton />}
+
+        {demoLoginEnabled && (
+          <div className="demo-gate-note" role="note">
+            <strong>Demo workspace:</strong> sample data, resets on restart.
+          </div>
+        )}
 
         <div className="action-row">
           {demoLoginEnabled && (
@@ -73,20 +87,22 @@ export default function ProtectedRoute({ children, onBackToAnonymous }) {
           )}
         </div>
 
-        <details className="oauth-troubleshoot">
-          <summary>Google Sign-In troubleshooting tips</summary>
-          <ul>
-            <li>
-              <strong>origin_mismatch:</strong> Add <code>{origin}</code> to Authorized JavaScript origins in Google Cloud Console.
-            </li>
-            <li>
-              <strong>Access blocked / test user error:</strong> Add your Google account email under OAuth consent screen → Test users.
-            </li>
-            <li>
-              <strong>Ad-blocker / blocked script:</strong> Allow <code>https://accounts.google.com/gsi/client</code>.
-            </li>
-          </ul>
-        </details>
+        {googleClientId && (
+          <details className="oauth-troubleshoot">
+            <summary>Google Sign-In troubleshooting tips</summary>
+            <ul>
+              <li>
+                <strong>origin_mismatch:</strong> Add <code>{origin}</code> to Authorized JavaScript origins in Google Cloud Console.
+              </li>
+              <li>
+                <strong>Access blocked / test user error:</strong> Add your Google account email under OAuth consent screen → Test users.
+              </li>
+              <li>
+                <strong>Ad-blocker / blocked script:</strong> Allow <code>https://accounts.google.com/gsi/client</code>.
+              </li>
+            </ul>
+          </details>
+        )}
 
         <SetupStatusPanel />
       </section>

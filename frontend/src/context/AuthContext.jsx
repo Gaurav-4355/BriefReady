@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
   );
   const [demoLoginEnabled, setDemoLoginEnabled] = useState(false);
   const [workspaceEnabled, setWorkspaceEnabled] = useState(true);
-  const [debugSetup, setDebugSetup] = useState(!import.meta.env.PROD);
+  const [debugSetup, setDebugSetup] = useState(false);
   const [backendReachable, setBackendReachable] = useState(false);
   const [gsiLoaded, setGsiLoaded] = useState(false);
   const [activeWorkspace, setActiveWorkspace] = useState(null);

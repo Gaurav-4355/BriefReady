@@ -73,7 +73,7 @@ test("Demo as Admin approves suggestion & creates invite, then Switch demo role 
         google_client_id: "",
         demo_login_enabled: true,
         workspace_enabled: true,
-        debug_setup: true,
+        debug_setup: false,
       }),
     })
   );
@@ -271,8 +271,9 @@ test("Demo as Admin approves suggestion & creates invite, then Switch demo role 
 
   await page.goto("/workspace");
 
-  // Sign-in gate shows setup status & both Demo Admin and Demo Member buttons
-  await expect(page.getByText(/Setup status/i)).toBeVisible();
+  // Sign-in gate hides broken setup warnings and shows clean Demo Admin / Demo Member note
+  await expect(page.getByText(/Demo workspace:/i)).toBeVisible();
+  await expect(page.getByText(/sample data, resets on restart\./i)).toBeVisible();
   await expect(page.getByRole("button", { name: "Demo as Admin" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Demo as Member" })).toBeVisible();
 

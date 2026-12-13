@@ -51,7 +51,8 @@ describe("Task 7 Privacy Panel (Export & Cascade Delete)", () => {
       expect(screen.getByRole("button", { name: "Export my data" })).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Nothing is stored in the database/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is stored on the server/i)).toBeInTheDocument();
+    expect(screen.getByText(/temporary database that resets/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Export my data" }));
     await waitFor(() => {

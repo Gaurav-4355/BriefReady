@@ -2740,3 +2740,12 @@ mark.hl-unclear {
   flex-direction: column;
   gap: 0.25rem;
 }
+
+.demo-gate-note {
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+  border: 1px solid var(--teal);
+  font-size: 0.9rem;
+}

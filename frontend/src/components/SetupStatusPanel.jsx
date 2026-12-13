@@ -8,7 +8,7 @@ export default function SetupStatusPanel() {
   const [cookieOk, setCookieOk] = useState(false);
   const [copiedOrigin, setCopiedOrigin] = useState(false);
 
-  const shouldShow = !import.meta.env.PROD || debugSetup;
+  const shouldShow = Boolean(debugSetup);
 
   useEffect(() => {
     if (!shouldShow) return;

@@ -70,16 +70,16 @@ export default function PrivacyPanel({ onDeleted }) {
         <h3 id="privacy-summary-heading">How BriefReady handles your data</h3>
         <ul className="privacy-facts-list">
           <li>
-            <strong>Anonymous Brief Analyzer (/):</strong> Sends pasted text to the configured LLM API for analysis only. Nothing is stored in the database and request text is never logged. Local drafts stay only in your browser&apos;s localStorage.
+            <strong>Anonymous Brief Analyzer (/):</strong> Sends pasted text to the configured LLM API for analysis only. Nothing is stored on the server and request text is never logged. Local drafts stay only in your browser&apos;s localStorage.
           </li>
           <li>
-            <strong>Signed-in Workspace Mode (/workspace):</strong> Stores your Google profile (email, name, Google sub ID, self-declared skills), hashed 7-day session tokens, workspaces/memberships, Kanban cards, comments, time logs, and any project briefs you explicitly save with consent.
+            <strong>Workspace Demo Mode (/workspace):</strong> The workspace demo stores sample data in a temporary database that resets on restart (and daily). Google sign-in is optional and enabled only when <code>GOOGLE_CLIENT_ID</code> is configured.
           </li>
           <li>
-            <strong>Who can see it:</strong> Only verified members of the workspace you belong to. Cross-workspace IDOR requests are rejected with HTTP 403. Role changes, invites, and deletions are recorded in <code>audit_log</code>.
+            <strong>Who can see it:</strong> Only signed-in members of the workspace you belong to. Cross-workspace IDOR requests are rejected with HTTP 403. Role changes, invites, and deletions are recorded in <code>audit_log</code>.
           </li>
           <li>
-            <strong>Retention:</strong> Data stays until you delete a project, workspace, or your account. Demo accounts reset daily.
+            <strong>Retention:</strong> You can export your data or delete your account anytime below; demo workspaces reset automatically.
           </li>
         </ul>
       </section>
