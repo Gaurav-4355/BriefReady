@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { analyzeRequest, recheckRequest } from "./api.js";
 import BriefChecklistTab from "./components/BriefChecklistTab.jsx";
 import HighlightedRequest from "./components/HighlightedRequest.jsx";
 import QuestionsTab from "./components/QuestionsTab.jsx";
 import ReviewTab from "./components/ReviewTab.jsx";
+import { buildVaguePreviewSegments, scanVagueWords } from "./utils/vagueScanner.js";
 
 const STORAGE_KEY = "briefready_draft_v1";
 
@@ -89,6 +90,46 @@ function buildBriefFromPoints(points) {
   });
 }
 
+const FIELD_WEIGHTS = {
+  Deliverable: 20,
+  "Scope / pages": 15,
+  Features: 15,
+  Budget: 15,
+  Deadline: 15,
+  "Content provided by": 10,
+  Style: 5,
+  "Definition of done": 5,
+};
+
+function computeClientReadiness(briefFields, vagueTerms, verificationReport) {
+  let earned = 0;
+  const breakdown = [];
+  for (const item of briefFields || []) {
+    const weight = FIELD_WEIGHTS[item.field] || 0;
+    const confirmed = item.value?.trim() && item.value.trim() !== "To be confirmed";
+    const pts = confirmed ? weight : 0;
+    earned += pts;
+    breakdown.push({ label: item.field, points: pts, max_points: weight });
+  }
+  const vaguePenalty = Math.min(15, (vagueTerms?.length || 0) * 3);
+  const downgradeCount = verificationReport?.downgraded_to_missing || 0;
+  const downgradePenalty = Math.min(15, downgradeCount * 5);
+  if (vaguePenalty) {
+    breakdown.push({ label: `Vague terms (${vagueTerms.length})`, points: -vaguePenalty, max_points: 0 });
+  }
+  if (downgradePenalty) {
+    breakdown.push({ label: `Downgraded quotes (${downgradeCount})`, points: -downgradePenalty, max_points: 0 });
+  }
+  const score = Math.max(0, Math.min(100, earned - vaguePenalty - downgradePenalty));
+  return {
+    score,
+    status: score >= 75 ? "Ready to start" : "Ask the client first",
+    formula:
+      "Sum of confirmed field weights (Deliverable 20, Scope 15, Features 15, Budget 15, Deadline 15, Content 10, Style 5, Done 5 = 100), minus 3 pts per vague term (max -15) and 5 pts per unverified downgrade (max -15). Score >= 75: Ready to start.",
+    breakdown,
+  };
+}
+
 function loadSavedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -172,6 +213,18 @@ export default function App() {
   const brief = analysis?.brief || DEFAULT_BRIEF;
   const checklist = analysis?.checklist || [];
   const warnings = analysis?.warnings || [];
+  const features = analysis?.features || {};
+  const verificationReport = analysis?.verification_report || null;
+  const readiness = analysis?.readiness || null;
+
+  const liveVagueMatches = useMemo(() => scanVagueWords(requestText), [requestText]);
+  const liveVagueSegments = useMemo(
+    () => buildVaguePreviewSegments(requestText, liveVagueMatches),
+    [requestText, liveVagueMatches]
+  );
+  const showVaguenessMeter =
+    import.meta.env.VITE_FEATURE_LIVE_VAGUENESS_METER !== "false" &&
+    features.FEATURE_LIVE_VAGUENESS_METER !== false;
 
   const openQuestionsCount = questions.filter((q) => {
     const linked = points.find((p) => p.id === q.point_id);
@@ -308,6 +361,14 @@ export default function App() {
         points: updatedPoints,
         brief: updatedBrief,
         checklist: updatedChecklist,
+        readiness:
+          prev.features?.FEATURE_READINESS_SCORE !== false
+            ? computeClientReadiness(
+                updatedBrief,
+                prev.vague_terms,
+                prev.verification_report
+              )
+            : null,
       };
     });
     showToast("Answer confirmed and added to your brief.");
@@ -323,11 +384,20 @@ export default function App() {
         checklist: [],
         warnings: [],
       };
+      const updatedBrief = base.brief.map((item) =>
+        item.field === fieldName ? { ...item, value: newValue } : item
+      );
       return {
         ...base,
-        brief: base.brief.map((item) =>
-          item.field === fieldName ? { ...item, value: newValue } : item
-        ),
+        brief: updatedBrief,
+        readiness:
+          base.features?.FEATURE_READINESS_SCORE !== false
+            ? computeClientReadiness(
+                updatedBrief,
+                base.vague_terms,
+                base.verification_report
+              )
+            : null,
       };
     });
   };
@@ -537,6 +607,34 @@ export default function App() {
                 )}
               </div>
 
+              {showVaguenessMeter && (
+                <div className="vagueness-meter" aria-label="Live vagueness meter">
+                  <div className="vagueness-meter-head">
+                    <span className="vagueness-title">Live Vagueness Meter (offline)</span>
+                    <span
+                      className={`vagueness-count ${
+                        liveVagueMatches.length > 0 ? "vagueness-warn" : "vagueness-clean"
+                      }`}
+                    >
+                      vague words found: {liveVagueMatches.length}
+                    </span>
+                  </div>
+                  {liveVagueMatches.length > 0 && (
+                    <p className="vagueness-preview">
+                      {liveVagueSegments.map((seg, i) =>
+                        seg.vague ? (
+                          <mark key={i} className="hl-unclear" title={seg.title}>
+                            {seg.text}
+                          </mark>
+                        ) : (
+                          <span key={i}>{seg.text}</span>
+                        )
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="action-row">
                 <button
                   type="submit"
@@ -708,6 +806,9 @@ export default function App() {
                   points={points}
                   vagueTerms={vagueTerms}
                   warnings={warnings}
+                  verificationReport={verificationReport}
+                  readiness={readiness}
+                  features={features}
                 />
               </div>
 

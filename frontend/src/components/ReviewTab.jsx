@@ -1,3 +1,7 @@
+import { useState } from "react";
+import ReadinessCard from "./ReadinessCard.jsx";
+import VerificationReport from "./VerificationReport.jsx";
+
 const LABEL_META = {
   Confirmed: { className: "chip-confirmed", icon: "✓", text: "Confirmed" },
   Unclear: { className: "chip-unclear", icon: "?", text: "Unclear" },
@@ -10,15 +14,35 @@ const SOURCE_LABELS = {
   user_confirmed: "Confirmed by you",
 };
 
-export default function ReviewTab({ points, vagueTerms, warnings }) {
+export default function ReviewTab({
+  points,
+  vagueTerms,
+  warnings,
+  verificationReport,
+  readiness,
+  features = {},
+}) {
+  const [openWhyId, setOpenWhyId] = useState(null);
+
   const counts = {
     Confirmed: points.filter((p) => p.label === "Confirmed").length,
     Unclear: points.filter((p) => p.label === "Unclear").length,
     Missing: points.filter((p) => p.label === "Missing").length,
   };
 
+  const showReport = features.FEATURE_VERIFICATION_REPORT !== false;
+  const showReviewBadge = features.FEATURE_NEEDS_REVIEW_BADGE !== false;
+  const showWhyLabel = features.FEATURE_WHY_LABEL !== false;
+  const showReadiness = features.FEATURE_READINESS_SCORE !== false;
+
   return (
     <div className="tab-inner">
+      {showReadiness && readiness && <ReadinessCard readiness={readiness} />}
+
+      {showReport && verificationReport && (
+        <VerificationReport report={verificationReport} />
+      )}
+
       {warnings.length > 0 && (
         <div className="alert-banner alert-warning" role="alert">
           <strong>Heads up:</strong>
@@ -45,6 +69,13 @@ export default function ReviewTab({ points, vagueTerms, warnings }) {
         <ul className="card-list" aria-label="Extracted brief points">
           {points.map((point) => {
             const meta = LABEL_META[point.label] || LABEL_META.Missing;
+            const isWhyOpen = openWhyId === point.id;
+            const whyText =
+              point.why_label ||
+              (point.quote
+                ? `Quote verified in ${SOURCE_LABELS[point.source] || "source"}.`
+                : "No quote found in source text; marked Missing.");
+
             return (
               <li key={point.id} className={`point-card border-${point.label.toLowerCase()}`}>
                 <div className="point-header">
@@ -58,6 +89,9 @@ export default function ReviewTab({ points, vagueTerms, warnings }) {
                   {point.unverified && (
                     <span className="meta-unverified">Quote unverified</span>
                   )}
+                  {showReviewBadge && point.needs_human_review && (
+                    <span className="meta-review-badge">Needs human review</span>
+                  )}
                 </div>
 
                 <h3 className="point-title">{point.point}</h3>
@@ -69,6 +103,31 @@ export default function ReviewTab({ points, vagueTerms, warnings }) {
                 )}
 
                 {point.note && <p className="point-note">{point.note}</p>}
+
+                {showWhyLabel && (
+                  <div className="why-label-wrap">
+                    <button
+                      type="button"
+                      className="btn-link why-label-btn"
+                      aria-expanded={isWhyOpen}
+                      onClick={() => setOpenWhyId(isWhyOpen ? null : point.id)}
+                    >
+                      {isWhyOpen ? "Hide reason" : "Why this label?"}
+                    </button>
+                    {isWhyOpen && (
+                      <div className="why-popover" role="note">
+                        <p>{whyText}</p>
+                        {point.review_reasons?.length > 0 && (
+                          <ul>
+                            {point.review_reasons.map((r, i) => (
+                              <li key={i}>{r}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

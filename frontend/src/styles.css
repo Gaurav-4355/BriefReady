@@ -1047,3 +1047,228 @@ mark.hl-unclear {
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+/* Task 3: Live Vagueness Meter, Verification Report, Review Badge, Why-Label, Readiness */
+.vagueness-meter {
+  margin-bottom: 0.9rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.vagueness-meter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.vagueness-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.vagueness-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+}
+
+.vagueness-warn {
+  background: var(--amber-soft);
+  color: var(--amber-dark);
+}
+
+.vagueness-clean {
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.vagueness-preview {
+  margin: 0.55rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.verify-report-card {
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid #cbd5e1;
+  background: var(--surface-soft);
+}
+
+.verify-report-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.verify-report-title {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--violet-dark);
+}
+
+.verify-report-summary {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.verify-report-details {
+  margin-top: 0.55rem;
+  font-size: 0.86rem;
+}
+
+.verify-report-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--amber-dark);
+}
+
+.downgraded-list {
+  margin: 0.45rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.readiness-card {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.readiness-good {
+  background: var(--green-soft);
+  border-color: #bbf7d0;
+}
+
+.readiness-warn {
+  background: var(--amber-soft);
+  border-color: #fde68a;
+}
+
+.readiness-main {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.readiness-score-badge {
+  display: flex;
+  align-items: baseline;
+  gap: 0.1rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.readiness-number {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.readiness-max {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.readiness-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.readiness-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.readiness-progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--teal-dark);
+}
+
+.btn-link {
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0.25rem;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--violet-dark);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.readiness-formula-box {
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed rgba(26, 32, 44, 0.15);
+  font-size: 0.84rem;
+}
+
+.readiness-formula-text {
+  margin: 0 0 0.45rem;
+  color: var(--muted);
+}
+
+.readiness-breakdown {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.25rem 0.8rem;
+}
+
+.readiness-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.meta-review-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.18rem 0.58rem;
+  border-radius: 999px;
+  background: var(--coral-soft);
+  color: var(--coral-dark);
+  border: 1px solid #fecaca;
+}
+
+.why-label-wrap {
+  margin-top: 0.45rem;
+}
+
+.why-popover {
+  margin-top: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background: var(--violet-soft);
+  border: 1px solid #ddd6fe;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+
+.why-popover p {
+  margin: 0;
+}
+
+.why-popover ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+}
