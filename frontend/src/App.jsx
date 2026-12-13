@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { analyzeRequest, recheckRequest } from "./api.js";
+import { analyzeRequest, checkScopeChange, recheckRequest } from "./api.js";
 import BriefChecklistTab from "./components/BriefChecklistTab.jsx";
 import HighlightedRequest from "./components/HighlightedRequest.jsx";
 import QuestionsTab from "./components/QuestionsTab.jsx";
 import ReviewTab from "./components/ReviewTab.jsx";
+import ScopeGuardTab from "./components/ScopeGuardTab.jsx";
 import { buildVaguePreviewSegments, scanVagueWords } from "./utils/vagueScanner.js";
 
 const STORAGE_KEY = "briefready_draft_v1";
@@ -54,10 +55,11 @@ const LOADING_STAGES = [
   "Building brief...",
 ];
 
-const TABS = [
+const BASE_TABS = [
   { id: "review", label: "Review" },
   { id: "questions", label: "Questions" },
   { id: "brief", label: "Brief & Checklist" },
+  { id: "scope", label: "Change request check" },
 ];
 
 function buildBriefFromPoints(points) {
@@ -149,7 +151,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState(saved?.activeTab || "review");
   const [isEditingRequest, setIsEditingRequest] = useState(!saved?.analysis);
 
-  const [loadingMode, setLoadingMode] = useState(null); // null | "analyze" | "recheck"
+  const [loadingMode, setLoadingMode] = useState(null); // null | "analyze" | "recheck" | "scope"
+  const [scopeResult, setScopeResult] = useState(null);
   const [loadingStageIndex, setLoadingStageIndex] = useState(0);
   const [lastAction, setLastAction] = useState(null); // "analyze" | "recheck" | null
 
@@ -225,6 +228,14 @@ export default function App() {
   const showVaguenessMeter =
     import.meta.env.VITE_FEATURE_LIVE_VAGUENESS_METER !== "false" &&
     features.FEATURE_LIVE_VAGUENESS_METER !== false;
+  const showScopeGuard =
+    import.meta.env.VITE_FEATURE_SCOPE_GUARD !== "false" &&
+    features.FEATURE_SCOPE_GUARD !== false;
+
+  const visibleTabs = useMemo(
+    () => (showScopeGuard ? BASE_TABS : BASE_TABS.filter((t) => t.id !== "scope")),
+    [showScopeGuard]
+  );
 
   const openQuestionsCount = questions.filter((q) => {
     const linked = points.find((p) => p.id === q.point_id);
@@ -252,6 +263,7 @@ export default function App() {
     try {
       const result = await analyzeRequest(requestText);
       setAnalysis(result);
+      setScopeResult(null);
       setAnalysisSeq((n) => n + 1);
       setIsEditingRequest(false);
       setActiveTab("review");
@@ -446,11 +458,31 @@ export default function App() {
     setTimeout(() => requestTextareaRef.current?.focus(), 0);
   };
 
+  const handleRunScopeCheck = async (changeRequestText) => {
+    setApiError("");
+    setLoadingMode("scope");
+    try {
+      const result = await checkScopeChange(
+        changeRequestText,
+        requestText,
+        clientAnswersText,
+        brief
+      );
+      setScopeResult(result);
+      showToast("Change request checked against verified brief.");
+    } catch (err) {
+      setApiError(err.message || "Failed to check change request.");
+    } finally {
+      setLoadingMode(null);
+    }
+  };
+
   const handleClearAll = () => {
     setRequestText("");
     setClientAnswersText("");
     setSelectedSampleId("");
     setAnalysis(null);
+    setScopeResult(null);
     setIsEditingRequest(true);
     setRequestError("");
     setRecheckError("");
@@ -470,14 +502,14 @@ export default function App() {
 
   const handleTabKeyDown = (e, index) => {
     let nextIndex = null;
-    if (e.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
+    if (e.key === "ArrowRight") nextIndex = (index + 1) % visibleTabs.length;
+    else if (e.key === "ArrowLeft") nextIndex = (index - 1 + visibleTabs.length) % visibleTabs.length;
     else if (e.key === "Home") nextIndex = 0;
-    else if (e.key === "End") nextIndex = TABS.length - 1;
+    else if (e.key === "End") nextIndex = visibleTabs.length - 1;
 
     if (nextIndex !== null) {
       e.preventDefault();
-      handleTabSelect(TABS[nextIndex].id, nextIndex);
+      handleTabSelect(visibleTabs[nextIndex].id, nextIndex);
       tabRefs.current[nextIndex]?.focus();
     }
   };
@@ -754,14 +786,16 @@ export default function App() {
           </div>
 
           <div className="tablist" role="tablist" aria-label="Brief views">
-            {TABS.map((tab, idx) => {
+            {visibleTabs.map((tab, idx) => {
               const selected = activeTab === tab.id;
               const badge =
                 tab.id === "review" && analysis
                   ? points.length
                   : tab.id === "questions" && analysis
                     ? openQuestionsCount
-                    : null;
+                    : tab.id === "scope" && scopeResult
+                      ? scopeResult.items?.length || null
+                      : null;
 
               return (
                 <button
@@ -842,6 +876,22 @@ export default function App() {
                   onCopySuccess={showToast}
                 />
               </div>
+
+              {showScopeGuard && (
+                <div
+                  role="tabpanel"
+                  id={`${baseId}-panel-scope`}
+                  aria-labelledby={`${baseId}-tab-scope`}
+                  hidden={activeTab !== "scope"}
+                >
+                  <ScopeGuardTab
+                    scopeResult={scopeResult}
+                    loading={loadingMode === "scope"}
+                    onRunScopeCheck={handleRunScopeCheck}
+                    onCopySuccess={showToast}
+                  />
+                </div>
+              )}
             </>
           )}
         </section>

@@ -57,3 +57,17 @@ export function recheckRequest(requestText, clientAnswersText, previousPoints) {
     previous_points: previousPoints,
   });
 }
+
+export function checkScopeChange(
+  changeRequestText,
+  requestText,
+  clientAnswersText,
+  confirmedBrief
+) {
+  return postJson("/api/scope-check", {
+    change_request_text: changeRequestText,
+    request_text: requestText,
+    client_answers_text: clientAnswersText || "",
+    confirmed_brief: confirmedBrief || [],
+  });
+}

@@ -1272,3 +1272,44 @@ mark.hl-unclear {
   margin: 0.35rem 0 0;
   padding-left: 1.15rem;
 }
+
+/* Task 4: Change request check (Scope Guard) */
+.border-violet {
+  border-left: 5px solid var(--violet);
+}
+
+.chip-violet {
+  background: var(--violet-soft);
+  color: var(--violet-dark);
+}
+
+.scope-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.scope-brief-quote {
+  border-left-color: var(--green);
+  background: var(--green-soft);
+}
+
+.reply-draft-card {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid #cbd5e1;
+  background: var(--surface-soft);
+}
+
+.reply-draft-box {
+  margin: 0.75rem 0 0;
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
