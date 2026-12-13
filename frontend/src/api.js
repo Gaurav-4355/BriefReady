@@ -346,3 +346,49 @@ export function buildProjectWebSocketUrl(projectId) {
   const wsBase = base.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
   return `${wsBase}/ws/projects/${encodeURIComponent(projectId)}`;
 }
+
+// Brief -> Tasks & Admin approval endpoints
+export function saveBriefToWorkspace(workspaceId, payload) {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/projects/from-brief`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listTaskSuggestions(projectId) {
+  return apiRequest(`/api/projects/${encodeURIComponent(projectId)}/task-suggestions`, {
+    method: "GET",
+  });
+}
+
+export function generateTaskSuggestions(projectId, useAi = true) {
+  return apiRequest(
+    `/api/projects/${encodeURIComponent(projectId)}/task-suggestions/generate?use_ai=${
+      useAi ? "true" : "false"
+    }`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export function approveTaskSuggestions(projectId, approvals) {
+  return apiRequest(`/api/projects/${encodeURIComponent(projectId)}/task-suggestions/approve`, {
+    method: "POST",
+    body: JSON.stringify({ approvals }),
+  });
+}
+
+export function recheckWaitingCards(projectId, clientAnswersText, points = []) {
+  return apiRequest(`/api/projects/${encodeURIComponent(projectId)}/recheck-waiting`, {
+    method: "POST",
+    body: JSON.stringify({ client_answers_text: clientAnswersText, points }),
+  });
+}
+
+export function approveWaitingConversion(taskId, payload) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/approve-conversion`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

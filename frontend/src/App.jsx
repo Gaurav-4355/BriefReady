@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { analyzeRequest, checkHealth, checkScopeChange, recheckRequest } from "./api.js";
 import BriefChecklistTab from "./components/BriefChecklistTab.jsx";
+import BriefSaveModal from "./components/BriefSaveModal.jsx";
 import ClientAnswerPage from "./components/ClientAnswerPage.jsx";
 import GoogleSignInButton from "./components/GoogleSignInButton.jsx";
 import HighlightedRequest from "./components/HighlightedRequest.jsx";
@@ -170,6 +171,8 @@ export default function App() {
     }
   };
 
+  const [workspaceTarget, setWorkspaceTarget] = useState({ workspaceId: null, projectId: "" });
+
   if (pathname === "/client" && import.meta.env.VITE_FEATURE_CLIENT_ANSWER_PAGE !== "false") {
     return <ClientAnswerPage />;
   }
@@ -201,7 +204,11 @@ export default function App() {
                 onCancel={() => navigate("/workspace")}
               />
             ) : (
-              <WorkspaceShell onBackToBrief={() => navigate("/")} />
+              <WorkspaceShell
+                initialWorkspaceId={workspaceTarget.workspaceId}
+                initialProjectId={workspaceTarget.projectId}
+                onBackToBrief={() => navigate("/")}
+              />
             )}
           </ProtectedRoute>
         </main>
@@ -209,7 +216,16 @@ export default function App() {
     );
   }
 
-  return <BriefReadyWorkspace onOpenWorkspace={() => navigate("/workspace")} />;
+  return (
+    <BriefReadyWorkspace
+      onOpenWorkspace={(target) => {
+        if (target && target.workspaceId) {
+          setWorkspaceTarget(target);
+        }
+        navigate("/workspace");
+      }}
+    />
+  );
 }
 
 function BriefReadyWorkspace({ onOpenWorkspace }) {
@@ -238,6 +254,7 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
   const [serverState, setServerState] = useState("checking"); // "checking" | "waking" | "ready" | "offline"
   const [toastMessage, setToastMessage] = useState("");
   const [selectedSampleId, setSelectedSampleId] = useState("");
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
 
   const requestTextareaRef = useRef(null);
   const recheckTextareaRef = useRef(null);
@@ -1001,6 +1018,16 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
             <span className="label-chip chip-confirmed">✓ Confirmed · exact quote verified</span>
             <span className="label-chip chip-unclear">? Unclear · vague wording</span>
             <span className="label-chip chip-missing">! Missing · “To be confirmed”</span>
+            {user && analysis && (
+              <button
+                type="button"
+                className="btn btn-small btn-violet"
+                onClick={() => setSaveModalOpen(true)}
+                style={{ marginLeft: "auto" }}
+              >
+                Save to workspace
+              </button>
+            )}
           </div>
 
           <div className="tablist" role="tablist" aria-label="Brief views">
@@ -1119,6 +1146,19 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
           )}
         </section>
       </main>
+
+      <BriefSaveModal
+        open={saveModalOpen}
+        onClose={() => setSaveModalOpen(false)}
+        requestText={requestText}
+        clientAnswersText={clientAnswersText}
+        analysis={analysis}
+        onSaved={(created) => {
+          setSaveModalOpen(false);
+          showToast(`Saved brief to '${created.name}'.`);
+          onOpenWorkspace({ workspaceId: created.workspace_id, projectId: created.id });
+        }}
+      />
 
       <footer className="app-footer">
         <span>BriefReady — AI proposes, deterministic code verifies.</span>

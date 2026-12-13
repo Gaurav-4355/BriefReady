@@ -27,6 +27,7 @@ import {
   pollProjectChanges,
 } from "../api.js";
 import CardDetailModal from "./CardDetailModal.jsx";
+import TaskSuggestionsPanel from "./TaskSuggestionsPanel.jsx";
 import { Avatar, Button, Chip, EmptyState, Modal, Skeleton, Toast } from "./ui/UiPrimitives.jsx";
 
 const DEFAULT_COLUMNS = [
@@ -860,7 +861,18 @@ export default function BoardWorkspace({
             }
           />
         </section>
-      ) : viewMode === "board" ? (
+      ) : (
+        <>
+          {board?.project?.has_brief && (
+            <TaskSuggestionsPanel
+              project={board.project}
+              members={members}
+              isAdmin={isAdmin}
+              onBoardChanged={loadBoard}
+              onNotify={notify}
+            />
+          )}
+          {viewMode === "board" ? (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
@@ -970,6 +982,8 @@ export default function BoardWorkspace({
             </div>
           )}
         </section>
+      )}
+        </>
       )}
 
       <CardDetailModal
