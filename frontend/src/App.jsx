@@ -11,6 +11,7 @@ import ReviewTab from "./components/ReviewTab.jsx";
 import ScopeGuardTab from "./components/ScopeGuardTab.jsx";
 import UserMenu from "./components/UserMenu.jsx";
 import WorkspaceShell from "./components/WorkspaceShell.jsx";
+import { ThemeToggle } from "./components/ui/UiPrimitives.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 import { cleanEmailOrChat } from "./utils/emailCleaner.js";
 import { buildVaguePreviewSegments, scanVagueWords } from "./utils/vagueScanner.js";
@@ -187,18 +188,23 @@ export default function App() {
               <p className="brand-tagline">Verified project briefs to team boards.</p>
             </div>
           </div>
-          <UserMenu onOpenBrief={() => navigate("/")} />
+          <div className="topbar-actions">
+            <ThemeToggle />
+            <UserMenu onOpenBrief={() => navigate("/")} />
+          </div>
         </header>
-        <ProtectedRoute onBackToAnonymous={() => navigate("/")}>
-          {isInviteRoute ? (
-            <InviteAcceptPage
-              onAccepted={() => navigate("/workspace")}
-              onCancel={() => navigate("/workspace")}
-            />
-          ) : (
-            <WorkspaceShell onBackToBrief={() => navigate("/")} />
-          )}
-        </ProtectedRoute>
+        <main>
+          <ProtectedRoute onBackToAnonymous={() => navigate("/")}>
+            {isInviteRoute ? (
+              <InviteAcceptPage
+                onAccepted={() => navigate("/workspace")}
+                onCancel={() => navigate("/workspace")}
+              />
+            ) : (
+              <WorkspaceShell onBackToBrief={() => navigate("/")} />
+            )}
+          </ProtectedRoute>
+        </main>
       </div>
     );
   }
@@ -681,6 +687,7 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
               Clear draft
             </button>
           )}
+          <ThemeToggle />
           {user ? (
             <UserMenu onOpenWorkspace={onOpenWorkspace} />
           ) : (

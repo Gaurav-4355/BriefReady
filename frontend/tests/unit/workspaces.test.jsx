@@ -109,7 +109,7 @@ describe("Task 2 Workspaces & RBAC UI", () => {
 
     render(
       <AuthProvider>
-        <WorkspaceShell />
+        <WorkspaceShell initialTab="members" />
       </AuthProvider>
     );
 
@@ -148,7 +148,7 @@ describe("Task 2 Workspaces & RBAC UI", () => {
 
     render(
       <AuthProvider>
-        <WorkspaceShell />
+        <WorkspaceShell initialTab="members" />
       </AuthProvider>
     );
 

@@ -4,7 +4,7 @@
 
 const DEFAULT_LOCAL_API =
   typeof window !== "undefined" &&
-  (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
+    (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
     ? `http://${window.location.hostname}:8000`
     : "";
 
@@ -219,4 +219,130 @@ export function updateMySkills(skills) {
     method: "PATCH",
     body: JSON.stringify({ skills }),
   });
+}
+
+// Kanban & Real-time endpoints
+export function listProjects(workspaceId) {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/projects`, {
+    method: "GET",
+  });
+}
+
+export function createProject(workspaceId, name, description = "") {
+  return apiRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/projects`, {
+    method: "POST",
+    body: JSON.stringify({ name, description }),
+  });
+}
+
+export function getProjectBoard(projectId, includeArchived = false) {
+  const qs = includeArchived ? "?include_archived=true" : "";
+  return apiRequest(`/api/projects/${encodeURIComponent(projectId)}${qs}`, {
+    method: "GET",
+  });
+}
+
+export function deleteProject(projectId) {
+  return apiRequest(`/api/projects/${encodeURIComponent(projectId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function createTask(projectId, payload) {
+  return apiRequest(`/api/projects/${encodeURIComponent(projectId)}/tasks`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateTask(taskId, payload) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function moveTask(taskId, payload) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/move`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function assignTask(taskId, version, assigneeId) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/assign`, {
+    method: "POST",
+    body: JSON.stringify({ version, assignee_id: assigneeId || null }),
+  });
+}
+
+export function deleteTask(taskId) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function addTaskChecklist(taskId, text) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/checklist`, {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+}
+
+export function updateChecklistItem(itemId, payload) {
+  return apiRequest(`/api/checklist-items/${encodeURIComponent(itemId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteChecklistItem(itemId) {
+  return apiRequest(`/api/checklist-items/${encodeURIComponent(itemId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function addTaskComment(taskId, body) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+}
+
+export function startTaskTimer(taskId, note = "") {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/time-entries/start`, {
+    method: "POST",
+    body: JSON.stringify({ note }),
+  });
+}
+
+export function stopTaskTimer(entryId) {
+  return apiRequest(`/api/time-entries/${encodeURIComponent(entryId)}/stop`, {
+    method: "POST",
+  });
+}
+
+export function logManualTaskTime(taskId, payload) {
+  return apiRequest(`/api/tasks/${encodeURIComponent(taskId)}/time-entries/manual`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function pollProjectChanges(projectId, since = null) {
+  const qs = since ? `?since=${encodeURIComponent(since)}` : "";
+  return apiRequest(`/api/projects/${encodeURIComponent(projectId)}/changes${qs}`, {
+    method: "GET",
+  });
+}
+
+export function buildProjectWebSocketUrl(projectId) {
+  const wsEnv = (import.meta.env.VITE_WS_URL || "").replace(/\/+$/, "");
+  if (wsEnv) {
+    return `${wsEnv}/ws/projects/${encodeURIComponent(projectId)}`;
+  }
+  const base = API_URL || (typeof window !== "undefined" ? window.location.origin : "");
+  if (!base) return "";
+  const wsBase = base.replace(/^http:/i, "ws:").replace(/^https:/i, "wss:");
+  return `${wsBase}/ws/projects/${encodeURIComponent(projectId)}`;
 }

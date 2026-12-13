@@ -6,9 +6,18 @@ import {
   listWorkspaces,
   renameWorkspace,
 } from "../api.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import BoardWorkspace from "./BoardWorkspace.jsx";
 import MembersPanel from "./MembersPanel.jsx";
 
-export default function WorkspaceShell({ initialWorkspaceId = null, onBackToBrief }) {
+export default function WorkspaceShell({
+  initialWorkspaceId = null,
+  initialProjectId = "",
+  initialTab = "board",
+  onBackToBrief,
+}) {
+  const { user } = useAuth();
+  const [activeSection, setActiveSection] = useState(initialTab);
   const [workspaces, setWorkspaces] = useState([]);
   const [selectedId, setSelectedId] = useState(initialWorkspaceId || "");
   const [loading, setLoading] = useState(true);
@@ -248,7 +257,41 @@ export default function WorkspaceShell({ initialWorkspaceId = null, onBackToBrie
           <p className="muted-note">Loading your workspaces...</p>
         </section>
       ) : selectedWorkspace ? (
-        <MembersPanel workspace={selectedWorkspace} onWorkspaceReload={() => loadWorkspaces(selectedWorkspace.id)} />
+        <>
+          <div className="workspace-subnav" role="tablist" aria-label="Workspace sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSection === "board"}
+              className={`tab-btn ${activeSection === "board" ? "tab-active" : ""}`}
+              onClick={() => setActiveSection("board")}
+            >
+              Project Boards
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSection === "members"}
+              className={`tab-btn ${activeSection === "members" ? "tab-active" : ""}`}
+              onClick={() => setActiveSection("members")}
+            >
+              Members &amp; Skills
+            </button>
+          </div>
+
+          {activeSection === "board" ? (
+            <BoardWorkspace
+              workspace={selectedWorkspace}
+              currentUser={user}
+              selectedProjectId={initialProjectId}
+            />
+          ) : (
+            <MembersPanel
+              workspace={selectedWorkspace}
+              onWorkspaceReload={() => loadWorkspaces(selectedWorkspace.id)}
+            />
+          )}
+        </>
       ) : (
         <section className="panel empty-state">
           <h3>Create your first workspace</h3>
