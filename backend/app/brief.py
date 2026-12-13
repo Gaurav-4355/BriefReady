@@ -34,21 +34,31 @@ def build_brief(points: list[Point]) -> tuple[list[BriefField], list[ChecklistIt
         matching = [p for p in confirmed_points if p.category in categories]
         if not matching:
             brief_fields.append(
-                BriefField(field=field_name, value=UNCONFIRMED_VALUE, from_point_id=None)
+                BriefField(
+                    field=field_name,
+                    value=UNCONFIRMED_VALUE,
+                    from_point_id=None,
+                    quote=None,
+                )
             )
             continue
 
         seen_texts: list[str] = []
+        seen_quotes: list[str] = []
         for item in matching:
             text = item.point.strip()
             if text and text not in seen_texts:
                 seen_texts.append(text)
+            q_text = (item.quote or "").strip()
+            if q_text and q_text not in seen_quotes:
+                seen_quotes.append(q_text)
 
         brief_fields.append(
             BriefField(
                 field=field_name,
                 value="; ".join(seen_texts) if seen_texts else UNCONFIRMED_VALUE,
                 from_point_id=matching[0].id if seen_texts else None,
+                quote="; ".join(seen_quotes) if seen_quotes else None,
             )
         )
 

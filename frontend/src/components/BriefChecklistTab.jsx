@@ -92,6 +92,9 @@ export default function BriefChecklistTab({
                   value={item.value}
                   onChange={(e) => onEditBriefField(item.field, e.target.value)}
                 />
+                {!isUnconfirmed && item.quote && (
+                  <p className="brief-quote-source">Source: “{item.quote}”</p>
+                )}
               </div>
             );
           })}

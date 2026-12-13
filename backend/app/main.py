@@ -16,7 +16,12 @@ from app.llm import LLMError, call_llm
 from app.models import AnalyzeRequest, AnalyzeResponse, LLMProposal, Point, RecheckRequest
 from app.prompts import build_analyze_prompt, build_recheck_prompt
 from app.vague_words import scan_vague_terms
-from app.verify import merge_vague_terms, verify_points, verify_questions
+from app.verify import (
+    ensure_standard_decisions,
+    merge_vague_terms,
+    verify_points,
+    verify_questions,
+)
 
 load_dotenv()
 
@@ -103,16 +108,28 @@ def _run_pipeline(
 
     combined_points = list(proposal.points)
     if preserved_user_points:
-        existing_ids = {p.id for p in combined_points}
-        for user_point in preserved_user_points:
-            if user_point.source == "user_confirmed" and user_point.id not in existing_ids:
-                combined_points.append(user_point)
+        user_by_id = {
+            p.id: p for p in preserved_user_points if p.source == "user_confirmed"
+        }
+        replaced_ids: set[str] = set()
+        merged_points: list[Point] = []
+        for point in combined_points:
+            if point.id in user_by_id:
+                merged_points.append(user_by_id[point.id])
+                replaced_ids.add(point.id)
+            else:
+                merged_points.append(point)
+        for pid, user_point in user_by_id.items():
+            if pid not in replaced_ids:
+                merged_points.append(user_point)
+        combined_points = merged_points
 
     verified_points, warnings = verify_points(
         combined_points,
         request_text=request_text,
         client_answers_text=client_answers_text,
     )
+    verified_points = ensure_standard_decisions(verified_points)
     vague_terms = merge_vague_terms(proposal.vague_terms, request_text)
     questions = verify_questions(proposal.questions, verified_points)
     brief_fields, checklist = build_brief(verified_points)

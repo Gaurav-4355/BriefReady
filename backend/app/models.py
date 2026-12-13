@@ -1,8 +1,16 @@
 """Pydantic v2 models for BriefReady API requests, responses, and LLM proposals."""
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _sanitize_text(value: str) -> str:
+    """Strip unsafe ASCII control characters while preserving newlines and tabs."""
+    return _CONTROL_CHARS_RE.sub("", value)
 
 Label = Literal["Confirmed", "Unclear", "Missing"]
 Category = Literal[
@@ -57,6 +65,7 @@ class BriefField(BaseModel):
     field: str
     value: str
     from_point_id: str | None = None
+    quote: str | None = None
 
 
 class ChecklistItem(BaseModel):
@@ -83,9 +92,10 @@ class AnalyzeRequest(BaseModel):
     @field_validator("request_text")
     @classmethod
     def validate_non_blank(cls, value: str) -> str:
-        if len(value.strip()) < 5:
-            raise ValueError("Request text must contain at least 5 non-whitespace characters.")
-        return value
+        cleaned = _sanitize_text(value)
+        if len(cleaned.strip()) < 5 or len(re.findall(r"\w", cleaned)) < 3:
+            raise ValueError("Request text must contain at least 5 characters and meaningful words.")
+        return cleaned
 
 
 class RecheckRequest(BaseModel):
@@ -98,16 +108,18 @@ class RecheckRequest(BaseModel):
     @field_validator("request_text")
     @classmethod
     def validate_request_non_blank(cls, value: str) -> str:
-        if len(value.strip()) < 5:
-            raise ValueError("Request text must contain at least 5 non-whitespace characters.")
-        return value
+        cleaned = _sanitize_text(value)
+        if len(cleaned.strip()) < 5 or len(re.findall(r"\w", cleaned)) < 3:
+            raise ValueError("Request text must contain at least 5 characters and meaningful words.")
+        return cleaned
 
     @field_validator("client_answers_text")
     @classmethod
     def validate_answers_non_blank(cls, value: str) -> str:
-        if not value.strip():
+        cleaned = _sanitize_text(value)
+        if not cleaned.strip():
             raise ValueError("Client answers text cannot be empty.")
-        return value
+        return cleaned
 
 
 class AnalyzeResponse(BaseModel):
