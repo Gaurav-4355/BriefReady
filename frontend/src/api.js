@@ -1,33 +1,52 @@
 /**
- * API client for BriefReady backend.
+ * API client for BriefReady backend (supports both anonymous and cookie-authenticated requests).
  */
 
 const DEFAULT_LOCAL_API =
-  typeof window !== "undefined" && window.location.hostname === "127.0.0.1"
-    ? "http://127.0.0.1:8000"
-    : "http://localhost:8000";
+  typeof window !== "undefined" &&
+  (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost")
+    ? `http://${window.location.hostname}:8000`
+    : "";
 
-const API_URL = (import.meta.env.VITE_API_URL || DEFAULT_LOCAL_API).replace(/\/+$/, "");
+export const API_URL = (import.meta.env.VITE_API_URL || DEFAULT_LOCAL_API).replace(/\/+$/, "");
 
-export async function checkHealth() {
-  const response = await fetch(`${API_URL}/health`, { method: "GET" });
-  if (!response.ok) {
-    throw new Error(`Server health check returned ${response.status}`);
-  }
-  return response.json();
+let inMemoryCsrfToken = "";
+
+export function setCsrfToken(token) {
+  inMemoryCsrfToken = token || "";
 }
 
-async function postJson(path, body) {
+export function getCsrfToken() {
+  if (inMemoryCsrfToken) return inMemoryCsrfToken;
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.match(/(?:^|;\s*)br_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+export async function apiRequest(path, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = { ...(options.headers || {}) };
+  if (options.body && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const csrf = getCsrfToken();
+    if (csrf && !headers["X-CSRF-Token"]) {
+      headers["X-CSRF-Token"] = csrf;
+    }
+  }
+
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      ...options,
+      method,
+      headers,
+      credentials: "include",
     });
   } catch {
     throw new Error(
-      "Could not reach the BriefReady server. Make sure the backend is running on " + API_URL + "."
+      `Could not reach the BriefReady server${API_URL ? ` at ${API_URL}` : ""}.`
     );
   }
 
@@ -40,7 +59,7 @@ async function postJson(path, body) {
 
   if (!response.ok) {
     if (response.status === 429) {
-      throw new Error("Rate limit reached (20 requests/minute). Please wait a moment and try again.");
+      throw new Error("Rate limit reached. Please wait a moment and try again.");
     }
     const detail =
       Array.isArray(data?.detail) && data.detail[0]?.msg
@@ -48,21 +67,33 @@ async function postJson(path, body) {
         : typeof data?.detail === "string"
           ? data.detail
           : `Request failed with status ${response.status}.`;
-    throw new Error(detail);
+    const err = new Error(detail);
+    err.status = response.status;
+    throw err;
   }
 
   return data;
 }
 
+export function checkHealth() {
+  return apiRequest("/health", { method: "GET" });
+}
+
 export function analyzeRequest(requestText) {
-  return postJson("/api/analyze", { request_text: requestText });
+  return apiRequest("/api/analyze", {
+    method: "POST",
+    body: JSON.stringify({ request_text: requestText }),
+  });
 }
 
 export function recheckRequest(requestText, clientAnswersText, previousPoints) {
-  return postJson("/api/recheck", {
-    request_text: requestText,
-    client_answers_text: clientAnswersText,
-    previous_points: previousPoints,
+  return apiRequest("/api/recheck", {
+    method: "POST",
+    body: JSON.stringify({
+      request_text: requestText,
+      client_answers_text: clientAnswersText,
+      previous_points: previousPoints,
+    }),
   });
 }
 
@@ -72,10 +103,37 @@ export function checkScopeChange(
   clientAnswersText,
   confirmedBrief
 ) {
-  return postJson("/api/scope-check", {
-    change_request_text: changeRequestText,
-    request_text: requestText,
-    client_answers_text: clientAnswersText || "",
-    confirmed_brief: confirmedBrief || [],
+  return apiRequest("/api/scope-check", {
+    method: "POST",
+    body: JSON.stringify({
+      change_request_text: changeRequestText,
+      request_text: requestText,
+      client_answers_text: clientAnswersText || "",
+      confirmed_brief: confirmedBrief || [],
+    }),
   });
+}
+
+// Auth endpoints
+export function fetchMe() {
+  return apiRequest("/api/auth/me", { method: "GET" });
+}
+
+export function loginWithGoogle(credential) {
+  return apiRequest("/api/auth/google", {
+    method: "POST",
+    body: JSON.stringify({ credential }),
+  });
+}
+
+export function loginDemo() {
+  return apiRequest("/api/auth/demo", { method: "POST" });
+}
+
+export function logout() {
+  return apiRequest("/api/auth/logout", { method: "POST" });
+}
+
+export function logoutAll() {
+  return apiRequest("/api/auth/logout-all", { method: "POST" });
 }

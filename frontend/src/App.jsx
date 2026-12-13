@@ -2,10 +2,14 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { analyzeRequest, checkHealth, checkScopeChange, recheckRequest } from "./api.js";
 import BriefChecklistTab from "./components/BriefChecklistTab.jsx";
 import ClientAnswerPage from "./components/ClientAnswerPage.jsx";
+import GoogleSignInButton from "./components/GoogleSignInButton.jsx";
 import HighlightedRequest from "./components/HighlightedRequest.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import QuestionsTab from "./components/QuestionsTab.jsx";
 import ReviewTab from "./components/ReviewTab.jsx";
 import ScopeGuardTab from "./components/ScopeGuardTab.jsx";
+import UserMenu from "./components/UserMenu.jsx";
+import { useAuth } from "./context/AuthContext.jsx";
 import { cleanEmailOrChat } from "./utils/emailCleaner.js";
 import { buildVaguePreviewSegments, scanVagueWords } from "./utils/vagueScanner.js";
 
@@ -144,19 +148,64 @@ function loadSavedState() {
 }
 
 export default function App() {
-  const isClientRoute =
-    typeof window !== "undefined" &&
-    window.location.pathname.replace(/\/+$/, "") === "/client" &&
-    import.meta.env.VITE_FEATURE_CLIENT_ANSWER_PAGE !== "false";
+  const [pathname, setPathname] = useState(() =>
+    typeof window !== "undefined" ? window.location.pathname.replace(/\/+$/, "") || "/" : "/"
+  );
 
-  if (isClientRoute) {
+  useEffect(() => {
+    const onPop = () => {
+      setPathname(window.location.pathname.replace(/\/+$/, "") || "/");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const navigate = (nextPath) => {
+    if (typeof window !== "undefined" && window.location.pathname !== nextPath) {
+      window.history.pushState({}, "", nextPath);
+      setPathname(nextPath.replace(/\/+$/, "") || "/");
+    }
+  };
+
+  if (pathname === "/client" && import.meta.env.VITE_FEATURE_CLIENT_ANSWER_PAGE !== "false") {
     return <ClientAnswerPage />;
   }
 
-  return <BriefReadyWorkspace />;
+  if (pathname.startsWith("/workspace") || pathname.startsWith("/invite")) {
+    return (
+      <div className="app-shell">
+        <header className="topbar">
+          <div className="brand-group">
+            <span className="brand-mark" aria-hidden="true">
+              BR
+            </span>
+            <div>
+              <h1 className="brand-title">BriefReady Workspaces</h1>
+              <p className="brand-tagline">Verified project briefs to team boards.</p>
+            </div>
+          </div>
+          <UserMenu onOpenBrief={() => navigate("/")} />
+        </header>
+        <ProtectedRoute onBackToAnonymous={() => navigate("/")}>
+          <section className="panel">
+            <h2>Workspace Ready</h2>
+            <p className="panel-hint">
+              Signed in and protected by server-side httpOnly sessions and CSRF protection.
+            </p>
+            <button type="button" className="btn btn-secondary" onClick={() => navigate("/")}>
+              Back to Brief Analyzer
+            </button>
+          </section>
+        </ProtectedRoute>
+      </div>
+    );
+  }
+
+  return <BriefReadyWorkspace onOpenWorkspace={() => navigate("/workspace")} />;
 }
 
-function BriefReadyWorkspace() {
+function BriefReadyWorkspace({ onOpenWorkspace }) {
+  const { user, demoLoginEnabled, signInDemo } = useAuth();
   const saved = useRef(loadSavedState()).current;
 
   const [requestText, setRequestText] = useState(saved?.requestText || "");
@@ -629,6 +678,29 @@ function BriefReadyWorkspace() {
             <button type="button" className="btn btn-ghost" onClick={handleClearAll}>
               Clear draft
             </button>
+          )}
+          {user ? (
+            <UserMenu onOpenWorkspace={onOpenWorkspace} />
+          ) : (
+            <div className="auth-topbar-controls">
+              <GoogleSignInButton />
+              {demoLoginEnabled && (
+                <button
+                  type="button"
+                  className="btn btn-small btn-teal"
+                  onClick={signInDemo}
+                >
+                  Try demo workspace
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-small btn-secondary"
+                onClick={onOpenWorkspace}
+              >
+                Workspaces
+              </button>
+            </div>
           )}
         </div>
       </header>

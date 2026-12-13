@@ -16,12 +16,20 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.onrender.com http://127.0.0.1:8000 http://localhost:8000; frame-ancestors 'none'; base-uri 'self'"
+          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https://lh3.googleusercontent.com https:; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://*.onrender.com http://127.0.0.1:8000 http://localhost:8000 ws://127.0.0.1:8000 ws://localhost:8000 wss://*.onrender.com; frame-ancestors 'none'; base-uri 'self'"
         }
       ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://briefready-lznf.onrender.com/api/$1"
+    },
+    {
+      "source": "/health",
+      "destination": "https://briefready-lznf.onrender.com/health"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

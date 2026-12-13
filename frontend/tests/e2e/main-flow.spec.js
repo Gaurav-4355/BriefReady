@@ -10,7 +10,15 @@ test("full freelancer flow with mocked API: paste -> analyse -> review -> confir
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ status: "ok", features: {} }),
+      body: JSON.stringify({ status: "ok", features: {}, google_client_id: "", demo_login: false }),
+    });
+  });
+
+  await page.route("**/api/auth/me", async (route) => {
+    await route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Not authenticated" }),
     });
   });
 
