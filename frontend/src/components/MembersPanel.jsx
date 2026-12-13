@@ -9,9 +9,11 @@ import {
 } from "../api.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
-export default function MembersPanel({ workspace, onWorkspaceReload }) {
+export default function MembersPanel({ workspace, onWorkspaceReload, mode = "all" }) {
   const { user, refreshAuth } = useAuth();
   const isAdmin = workspace?.my_role === "admin";
+  const showMembersAndSkills = mode === "all" || mode === "members";
+  const showInvitesSection = mode === "all" || mode === "invites";
 
   const [members, setMembers] = useState([]);
   const [invites, setInvites] = useState([]);
@@ -172,6 +174,8 @@ export default function MembersPanel({ workspace, onWorkspaceReload }) {
         </div>
       )}
 
+      {showMembersAndSkills && (
+      <>
       <section className="panel" aria-labelledby="my-skills-heading">
         <div className="panel-head">
           <div>
@@ -282,8 +286,10 @@ export default function MembersPanel({ workspace, onWorkspaceReload }) {
           </ul>
         )}
       </section>
+      </>
+      )}
 
-      {isAdmin && (
+      {showInvitesSection && isAdmin && (
         <section className="panel" aria-labelledby="invites-heading">
           <h3 id="invites-heading">Invite teammate (Admin only)</h3>
           <p className="panel-hint">

@@ -3,6 +3,8 @@ import {
   createWorkspace,
   deleteWorkspace,
   leaveWorkspace,
+  listMembers,
+  listProjects,
   listWorkspaces,
   renameWorkspace,
 } from "../api.js";
@@ -11,6 +13,7 @@ import BoardWorkspace from "./BoardWorkspace.jsx";
 import MembersPanel from "./MembersPanel.jsx";
 import MetricsDashboard from "./MetricsDashboard.jsx";
 import PrivacyPanel from "./PrivacyPanel.jsx";
+import TaskSuggestionsPanel from "./TaskSuggestionsPanel.jsx";
 
 export default function WorkspaceShell({
   initialWorkspaceId = null,
@@ -18,10 +21,12 @@ export default function WorkspaceShell({
   initialTab = "board",
   onBackToBrief,
 }) {
-  const { user } = useAuth();
+  const { user, demoLoginEnabled, switchDemoRole, setActiveWorkspace } = useAuth();
   const [activeSection, setActiveSection] = useState(initialTab);
   const [workspaces, setWorkspaces] = useState([]);
   const [selectedId, setSelectedId] = useState(initialWorkspaceId || "");
+  const [workspaceProjects, setWorkspaceProjects] = useState([]);
+  const [workspaceMembers, setWorkspaceMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -56,10 +61,6 @@ export default function WorkspaceShell({
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    loadWorkspaces(initialWorkspaceId);
-  }, [initialWorkspaceId]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -121,9 +122,70 @@ export default function WorkspaceShell({
   };
 
   const isAdmin = selectedWorkspace?.my_role === "admin";
+  const effectiveRoleLabel = selectedWorkspace
+    ? isAdmin
+      ? "Admin"
+      : "Member"
+    : user?.demo_role === "member"
+    ? "Member"
+    : "Admin";
+
+  useEffect(() => {
+    setActiveWorkspace(selectedWorkspace || null);
+  }, [selectedWorkspace, setActiveWorkspace]);
+
+  useEffect(() => {
+    loadWorkspaces(initialWorkspaceId);
+  }, [initialWorkspaceId, user?.id]);
+
+  useEffect(() => {
+    if (!isAdmin && ["invites", "suggestions", "settings"].includes(activeSection)) {
+      setActiveSection("board");
+    }
+  }, [isAdmin, activeSection]);
+
+  useEffect(() => {
+    if (!selectedWorkspace?.id) {
+      setWorkspaceProjects([]);
+      setWorkspaceMembers([]);
+      return;
+    }
+    listProjects(selectedWorkspace.id)
+      .then((rows) => setWorkspaceProjects(Array.isArray(rows) ? rows : []))
+      .catch(() => setWorkspaceProjects([]));
+    listMembers(selectedWorkspace.id)
+      .then((rows) => setWorkspaceMembers(Array.isArray(rows) ? rows : []))
+      .catch(() => setWorkspaceMembers([]));
+  }, [selectedWorkspace?.id]);
+
+  const briefProject =
+    workspaceProjects.find((p) => p.id === initialProjectId && p.has_brief) ||
+    workspaceProjects.find((p) => p.has_brief) ||
+    workspaceProjects[0] ||
+    null;
 
   return (
     <div className="workspace-shell">
+      {user?.is_demo && (
+        <div
+          className={`demo-role-banner demo-banner-${isAdmin ? "admin" : "member"}`}
+          role="status"
+        >
+          <span>
+            <strong>You are viewing the demo as {effectiveRoleLabel}</strong> (sandbox resets daily).
+          </span>
+          {demoLoginEnabled && (
+            <button
+              type="button"
+              className="btn btn-small btn-secondary"
+              onClick={() => switchDemoRole(isAdmin ? "member" : "admin")}
+            >
+              Switch demo role to {isAdmin ? "Member" : "Admin"}
+            </button>
+          )}
+        </div>
+      )}
+
       {error && (
         <div className="alert-banner alert-error" role="alert">
           {error}
@@ -254,6 +316,26 @@ export default function WorkspaceShell({
         )}
       </section>
 
+      {selectedWorkspace && (
+        <section className={`panel role-help-card role-help-${isAdmin ? "admin" : "member"}`} aria-label="Role permissions guide">
+          <div className="role-help-head">
+            <span className={`role-badge role-${selectedWorkspace.my_role}`}>
+              {isAdmin ? "Admin" : "Member"}
+            </span>
+            <strong>What can I do as {isAdmin ? "Admin" : "Member"}?</strong>
+          </div>
+          {isAdmin ? (
+            <p className="panel-hint" style={{ margin: "0.35rem 0 0" }}>
+              Full workspace control: create/rename/delete workspaces &amp; projects, invite &amp; manage members, approve AI task suggestions, move or weight any card, and inspect all team metrics.
+            </p>
+          ) : (
+            <p className="panel-hint" style={{ margin: "0.35rem 0 0" }}>
+              Contributor access: view workspace boards and <strong>My tasks</strong>, create cards, edit/move cards assigned to or created by you, log time, comment, and view your own contribution detail + team totals. Admin-only endpoints are enforced with HTTP 403 on the server.
+            </p>
+          )}
+        </section>
+      )}
+
       {loading && !selectedWorkspace ? (
         <section className="panel">
           <p className="muted-note">Loading your workspaces...</p>
@@ -268,8 +350,19 @@ export default function WorkspaceShell({
               className={`tab-btn ${activeSection === "board" ? "tab-active" : ""}`}
               onClick={() => setActiveSection("board")}
             >
-              Project Boards
+              Boards
             </button>
+            {!isAdmin && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === "mytasks"}
+                className={`tab-btn ${activeSection === "mytasks" ? "tab-active" : ""}`}
+                onClick={() => setActiveSection("mytasks")}
+              >
+                My tasks
+              </button>
+            )}
             <button
               type="button"
               role="tab"
@@ -277,8 +370,30 @@ export default function WorkspaceShell({
               className={`tab-btn ${activeSection === "members" ? "tab-active" : ""}`}
               onClick={() => setActiveSection("members")}
             >
-              Members &amp; Skills
+              Members
             </button>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSection === "invites"}
+                  className={`tab-btn ${activeSection === "invites" ? "tab-active" : ""}`}
+                  onClick={() => setActiveSection("invites")}
+                >
+                  Invites
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSection === "suggestions"}
+                  className={`tab-btn ${activeSection === "suggestions" ? "tab-active" : ""}`}
+                  onClick={() => setActiveSection("suggestions")}
+                >
+                  Task suggestions
+                </button>
+              </>
+            )}
             <button
               type="button"
               role="tab"
@@ -286,8 +401,19 @@ export default function WorkspaceShell({
               className={`tab-btn ${activeSection === "metrics" ? "tab-active" : ""}`}
               onClick={() => setActiveSection("metrics")}
             >
-              Progress &amp; Contribution
+              Dashboard
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === "settings"}
+                className={`tab-btn ${activeSection === "settings" ? "tab-active" : ""}`}
+                onClick={() => setActiveSection("settings")}
+              >
+                Workspace settings
+              </button>
+            )}
             <button
               type="button"
               role="tab"
@@ -299,11 +425,12 @@ export default function WorkspaceShell({
             </button>
           </div>
 
-          {activeSection === "board" ? (
+          {activeSection === "board" || activeSection === "mytasks" ? (
             <BoardWorkspace
               workspace={selectedWorkspace}
               currentUser={user}
               selectedProjectId={initialProjectId}
+              forceMyTasks={activeSection === "mytasks"}
             />
           ) : activeSection === "metrics" ? (
             <MetricsDashboard
@@ -312,9 +439,48 @@ export default function WorkspaceShell({
             />
           ) : activeSection === "privacy" ? (
             <PrivacyPanel onDeleted={onBackToBrief} />
+          ) : activeSection === "suggestions" && isAdmin ? (
+            briefProject ? (
+              <TaskSuggestionsPanel
+                project={briefProject}
+                members={workspaceMembers}
+                isAdmin={isAdmin}
+                onBoardChanged={() => loadWorkspaces(selectedWorkspace.id)}
+              />
+            ) : (
+              <section className="panel">
+                <p className="muted-note">
+                  No saved brief projects yet. Save a verified brief from the main analyzer to review AI task suggestions here.
+                </p>
+              </section>
+            )
+          ) : activeSection === "settings" && isAdmin ? (
+            <section className="panel" aria-label="Workspace settings">
+              <h3>Workspace settings</h3>
+              <p className="panel-hint">
+                Manage workspace identity and membership settings. Admin-only actions here return HTTP 403 for members on the server.
+              </p>
+              <form onSubmit={handleRename} className="inline-form">
+                <input
+                  type="text"
+                  className="text-input"
+                  value={renameDraft || selectedWorkspace.name}
+                  onChange={(e) => setRenameDraft(e.target.value)}
+                  minLength={2}
+                  aria-label="Workspace name setting"
+                />
+                <button type="submit" className="btn btn-teal">
+                  Save workspace name
+                </button>
+                <button type="button" className="btn btn-danger-outline" onClick={handleDelete}>
+                  Delete workspace
+                </button>
+              </form>
+            </section>
           ) : (
             <MembersPanel
               workspace={selectedWorkspace}
+              mode={activeSection === "invites" ? "invites" : "all"}
               onWorkspaceReload={() => loadWorkspaces(selectedWorkspace.id)}
             />
           )}

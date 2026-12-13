@@ -55,6 +55,9 @@ function setupWorkspaceMocks({ role = "admin" } = {}) {
         is_demo: false,
       });
     }
+    if (target.endsWith("/projects") && method === "GET") {
+      return jsonResponse([]);
+    }
     if (target.includes("/members") && method === "GET") {
       return jsonResponse([
         {
@@ -119,6 +122,10 @@ describe("Task 2 Workspaces & RBAC UI", () => {
     });
 
     expect(screen.getByRole("button", { name: "Delete workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Invites" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Task suggestions" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Workspace settings" })).toBeInTheDocument();
+    expect(screen.getByText(/What can I do as Admin/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Invite teammate/i })).toBeInTheDocument();
 
     const skillInput = screen.getByPlaceholderText(/e\.g\. React/i);
@@ -160,6 +167,11 @@ describe("Task 2 Workspaces & RBAC UI", () => {
     expect(screen.queryByRole("button", { name: "Delete workspace" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Rename" })).toBeNull();
     expect(screen.queryByRole("heading", { name: /Invite teammate/i })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Invites" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Task suggestions" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Workspace settings" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "My tasks" })).toBeInTheDocument();
+    expect(screen.getByText(/What can I do as Member/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 

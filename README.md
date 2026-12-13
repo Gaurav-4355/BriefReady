@@ -43,11 +43,14 @@ Copy `.env.example` to `.env` before starting:
 | `FEATURE_MEMBER_VISIBILITY` | Backend | `self` (members see own detail + team totals) or `all` | `self` |
 | `VITE_API_URL` | Frontend | Backend base URL (`""` uses Vercel `/api/*` same-site proxy) | `http://localhost:8000` |
 | `VITE_WS_URL` | Frontend | Optional explicit WebSocket host (`wss://...`) | *(optional)* |
-| `VITE_GOOGLE_CLIENT_ID` | Frontend | Google Identity Services client ID (`VITE_*` is public) | `...apps.googleusercontent.com` |
+| `VITE_GOOGLE_CLIENT_ID` | Frontend | Optional local override (client ID is fetched from `/api/auth/config`) | *(optional)* |
+| `SESSION_SECRET` | Backend | Random secret for HMAC session token hashing | `change-me...` |
+| `FEATURE_WORKSPACE` | Backend | Toggle workspace/auth routes (`false` keeps `/` only) | `true` |
+| `DEBUG_SETUP` | Backend | Expose dev-only `/api/auth/setup-status` diagnostics | `true` (dev) |
 
 ## Setup: Google OAuth & PostgreSQL
 
-1. **Google Cloud Console:** Create an OAuth 2.0 Web Client ID, add `http://localhost:5173` and your Vercel domain under **Authorized JavaScript origins**, and copy the Client ID into `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`.
+1. **Google Cloud Console:** See [docs/GOOGLE_SETUP.md](docs/GOOGLE_SETUP.md). Add `GOOGLE_CLIENT_ID` in backend `.env` (single runtime source of truth served by `GET /api/auth/config`), and add `http://localhost:5173`, `http://127.0.0.1:5173`, and your Vercel domain under **Authorized JavaScript origins**.
 2. **PostgreSQL (`DATABASE_URL`) & Migrations:**
    ```bash
    cd backend
@@ -63,7 +66,7 @@ Copy `.env.example` to `.env` before starting:
    npm install
    npm run dev
    ```
-4. **Demo Sandbox Login:** Set `DEMO_LOGIN=true` in `.env` (keep `false` unless testing/demoing) to expose the **Try demo workspace** button, which creates/reuses an isolated daily demo user & workspace.
+4. **Demo Sandbox Login:** Set `DEMO_LOGIN=true` in `.env` (keep `false` unless testing/demoing) to expose **Demo as Admin** and **Demo as Member** plus the header **Switch demo role** button inside the daily-reset sandbox workspace. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Deployment (Render + Vercel Same-Site Cookies)
 

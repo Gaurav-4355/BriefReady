@@ -258,6 +258,7 @@ export default function BoardWorkspace({
   selectedProjectId: externalProjectId = "",
   onSelectProjectId: externalOnSelectProject = null,
   onProjectsReload = null,
+  forceMyTasks = false,
 }) {
   const isAdmin = workspace?.my_role === "admin";
   const [projects, setProjects] = useState(externalProjects || []);
@@ -301,6 +302,10 @@ export default function BoardWorkspace({
   const notify = useCallback((message, tone = "info") => {
     setToast({ message, tone });
   }, []);
+
+  useEffect(() => {
+    setMyTasksOnly(Boolean(forceMyTasks));
+  }, [forceMyTasks]);
 
   useEffect(() => {
     if (externalProjects) {
@@ -709,7 +714,7 @@ export default function BoardWorkspace({
             </select>
           </div>
 
-          {isAdmin && (
+          {isAdmin ? (
             <form onSubmit={handleCreateProject} className="inline-form">
               <label htmlFor="new-project-name" className="sr-only">
                 New project name
@@ -732,6 +737,12 @@ export default function BoardWorkspace({
                 </Button>
               )}
             </form>
+          ) : (
+            <div className="inline-form">
+              <Button variant="ghost" size="sm" disabled title="Admins only">
+                New project (Admins only)
+              </Button>
+            </div>
           )}
         </div>
 

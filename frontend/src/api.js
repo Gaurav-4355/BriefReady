@@ -115,6 +115,14 @@ export function checkScopeChange(
 }
 
 // Auth endpoints
+export function fetchAuthConfig() {
+  return apiRequest("/api/auth/config", { method: "GET" });
+}
+
+export function fetchSetupStatus() {
+  return apiRequest("/api/auth/setup-status", { method: "GET" });
+}
+
 export function fetchMe() {
   return apiRequest("/api/auth/me", { method: "GET" });
 }
@@ -126,8 +134,11 @@ export function loginWithGoogle(credential) {
   });
 }
 
-export function loginDemo() {
-  return apiRequest("/api/auth/demo", { method: "POST" });
+export function loginDemo(role = "admin") {
+  return apiRequest("/api/auth/demo", {
+    method: "POST",
+    body: JSON.stringify({ role }),
+  });
 }
 
 export function logout() {

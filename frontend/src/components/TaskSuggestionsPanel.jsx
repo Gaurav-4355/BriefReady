@@ -277,7 +277,7 @@ export default function TaskSuggestionsPanel({
             );
           })}
 
-          {isAdmin && (
+          {isAdmin ? (
             <div className="action-row">
               <Button
                 variant="primary"
@@ -292,6 +292,12 @@ export default function TaskSuggestionsPanel({
                 disabled={submitting}
               >
                 Reject selected
+              </Button>
+            </div>
+          ) : (
+            <div className="action-row">
+              <Button variant="ghost" disabled title="Admins only">
+                Approval requires Admin (Admins only)
               </Button>
             </div>
           )}

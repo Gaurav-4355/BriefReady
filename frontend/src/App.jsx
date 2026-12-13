@@ -151,6 +151,18 @@ function loadSavedState() {
   }
 }
 
+function WorkspaceHeaderSubtitle() {
+  const { activeWorkspace } = useAuth();
+  if (activeWorkspace?.name) {
+    return (
+      <p className="brand-tagline">
+        Active workspace: <strong>{activeWorkspace.name}</strong> ({activeWorkspace.my_role === "admin" ? "Admin" : "Member"})
+      </p>
+    );
+  }
+  return <p className="brand-tagline">Verified project briefs to team boards.</p>;
+}
+
 export default function App() {
   const [pathname, setPathname] = useState(() =>
     typeof window !== "undefined" ? window.location.pathname.replace(/\/+$/, "") || "/" : "/"
@@ -188,7 +200,7 @@ export default function App() {
             </span>
             <div>
               <h1 className="brand-title">BriefReady Workspaces</h1>
-              <p className="brand-tagline">Verified project briefs to team boards.</p>
+              <WorkspaceHeaderSubtitle />
             </div>
           </div>
           <div className="topbar-actions">
@@ -711,13 +723,22 @@ function BriefReadyWorkspace({ onOpenWorkspace }) {
             <div className="auth-topbar-controls">
               <GoogleSignInButton />
               {demoLoginEnabled && (
-                <button
-                  type="button"
-                  className="btn btn-small btn-teal"
-                  onClick={signInDemo}
-                >
-                  Try demo workspace
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-small btn-violet"
+                    onClick={() => signInDemo("admin")}
+                  >
+                    Demo as Admin
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-small btn-teal"
+                    onClick={() => signInDemo("member")}
+                  >
+                    Demo as Member
+                  </button>
+                </>
               )}
               <button
                 type="button"

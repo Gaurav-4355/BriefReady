@@ -2625,3 +2625,118 @@ mark.hl-unclear {
 .danger-panel {
   border-color: var(--red);
 }
+
+/* Step 2 & 3 Auth diagnostics, Demo role banner & Role help cards */
+.demo-role-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  font-size: 0.92rem;
+}
+
+.demo-banner-admin {
+  background: var(--violet-soft);
+  color: var(--violet-dark);
+  border: 1.5px solid var(--violet);
+}
+
+.demo-banner-member {
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+  border: 1.5px solid var(--teal);
+}
+
+.role-help-card {
+  padding: 0.85rem 1rem;
+}
+
+.role-help-admin {
+  border-left: 5px solid var(--violet);
+}
+
+.role-help-member {
+  border-left: 5px solid var(--teal);
+}
+
+.role-help-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.setup-warning-box {
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background: var(--amber-soft);
+  color: var(--amber-dark);
+  border: 1px solid var(--amber);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.setup-status-panel {
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  background: var(--surface-soft);
+  font-size: 0.84rem;
+}
+
+.setup-status-summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.setup-checks-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.65rem 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.45rem;
+}
+
+.setup-check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.check-ok .check-dot {
+  color: var(--green);
+}
+
+.check-fail .check-dot {
+  color: var(--red);
+}
+
+.origin-copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
+.oauth-troubleshoot {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.oauth-troubleshoot ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}

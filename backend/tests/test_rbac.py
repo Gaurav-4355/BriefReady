@@ -265,3 +265,62 @@ def test_expired_invite_admin_emails_bootstrap_and_self_declared_skills(monkeypa
     )
     assert sk_res.status_code == 200
     assert sk_res.json()["skills"] == ["React", "FastAPI", "Figma"]
+
+
+def test_endpoint_role_authorization_matrix(monkeypatch):
+    anon = TestClient(app)
+    admin, a_csrf = _login_user(monkeypatch, "mx-admin", "admin@mx.com", "Admin MX")
+    member, m_csrf = _login_user(monkeypatch, "mx-member", "member@mx.com", "Member MX")
+    outsider, o_csrf = _login_user(monkeypatch, "mx-out", "outsider@mx.com", "Outsider MX")
+
+    ws_id = admin.post(
+        "/api/workspaces",
+        json={"name": "Matrix WS"},
+        headers={"X-CSRF-Token": a_csrf},
+    ).json()["id"]
+    inv_tok = admin.post(
+        f"/api/workspaces/{ws_id}/invites",
+        json={"email": "member@mx.com", "role": "member"},
+        headers={"X-CSRF-Token": a_csrf},
+    ).json()["invite_token"]
+    member.post("/api/invites/accept", json={"token": inv_tok}, headers={"X-CSRF-Token": m_csrf})
+
+    proj_id = admin.post(
+        f"/api/workspaces/{ws_id}/projects",
+        json={"name": "Matrix Board"},
+        headers={"X-CSRF-Token": a_csrf},
+    ).json()["id"]
+    admin_task = admin.post(
+        f"/api/projects/{proj_id}/tasks",
+        json={"title": "Admin Card"},
+        headers={"X-CSRF-Token": a_csrf},
+    ).json()["id"]
+
+    # Matrix: (method, path, payload, {anon, outsider, member, admin})
+    matrix = [
+        ("GET", f"/api/workspaces/{ws_id}/members", None, (401, 403, 200, 200)),
+        ("GET", f"/api/workspaces/{ws_id}/invites", None, (401, 403, 403, 200)),
+        ("POST", f"/api/workspaces/{ws_id}/projects", {"name": "New Proj"}, (401, 403, 403, 201)),
+        ("GET", f"/api/projects/{proj_id}", None, (401, 403, 200, 200)),
+        ("PATCH", f"/api/tasks/{admin_task}", {"version": 1, "title": "Edited"}, (401, 403, 403, 200)),
+        ("GET", f"/api/projects/{proj_id}/metrics", None, (401, 403, 200, 200)),
+        (
+            "POST",
+            f"/api/projects/{proj_id}/task-suggestions/approve",
+            {"approvals": [{"task_id": admin_task, "approve": True}]},
+            (401, 403, 403, 200),
+        ),
+        ("PATCH", f"/api/workspaces/{ws_id}", {"name": "Renamed WS"}, (401, 403, 403, 200)),
+    ]
+
+    actors = [
+        (anon, None),
+        (outsider, o_csrf),
+        (member, m_csrf),
+        (admin, a_csrf),
+    ]
+    for method, path, body, expected_statuses in matrix:
+        for (cli, csrf), exp in zip(actors, expected_statuses):
+            headers = {"X-CSRF-Token": csrf} if csrf else {}
+            r = cli.request(method, path, json=body, headers=headers)
+            assert r.status_code == exp, f"{method} {path} expected {exp}, got {r.status_code}"
