@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { analyzeRequest, checkScopeChange, recheckRequest } from "./api.js";
 import BriefChecklistTab from "./components/BriefChecklistTab.jsx";
+import ClientAnswerPage from "./components/ClientAnswerPage.jsx";
 import HighlightedRequest from "./components/HighlightedRequest.jsx";
 import QuestionsTab from "./components/QuestionsTab.jsx";
 import ReviewTab from "./components/ReviewTab.jsx";
 import ScopeGuardTab from "./components/ScopeGuardTab.jsx";
+import { cleanEmailOrChat } from "./utils/emailCleaner.js";
 import { buildVaguePreviewSegments, scanVagueWords } from "./utils/vagueScanner.js";
 
 const STORAGE_KEY = "briefready_draft_v1";
@@ -142,14 +144,31 @@ function loadSavedState() {
 }
 
 export default function App() {
+  const isClientRoute =
+    typeof window !== "undefined" &&
+    window.location.pathname.replace(/\/+$/, "") === "/client" &&
+    import.meta.env.VITE_FEATURE_CLIENT_ANSWER_PAGE !== "false";
+
+  if (isClientRoute) {
+    return <ClientAnswerPage />;
+  }
+
+  return <BriefReadyWorkspace />;
+}
+
+function BriefReadyWorkspace() {
   const saved = useRef(loadSavedState()).current;
 
   const [requestText, setRequestText] = useState(saved?.requestText || "");
   const [clientAnswersText, setClientAnswersText] = useState(saved?.clientAnswersText || "");
   const [analysis, setAnalysis] = useState(saved?.analysis || null);
+  const [round, setRound] = useState(saved?.round || 1);
   const [analysisSeq, setAnalysisSeq] = useState(0);
   const [activeTab, setActiveTab] = useState(saved?.activeTab || "review");
   const [isEditingRequest, setIsEditingRequest] = useState(!saved?.analysis);
+
+  const [cleanedBackup, setCleanedBackup] = useState(null); // { original, removedLines }
+  const [showRemovedLines, setShowRemovedLines] = useState(false);
 
   const [loadingMode, setLoadingMode] = useState(null); // null | "analyze" | "recheck" | "scope"
   const [scopeResult, setScopeResult] = useState(null);
@@ -177,13 +196,14 @@ export default function App() {
           requestText,
           clientAnswersText,
           analysis,
+          round,
           activeTab,
         })
       );
     } catch {
       // Ignore storage quota or private browsing errors.
     }
-  }, [requestText, clientAnswersText, analysis, activeTab]);
+  }, [requestText, clientAnswersText, analysis, round, activeTab]);
 
   useEffect(() => {
     if (!loadingMode) {
@@ -219,6 +239,18 @@ export default function App() {
   const features = analysis?.features || {};
   const verificationReport = analysis?.verification_report || null;
   const readiness = analysis?.readiness || null;
+  const changeLog = analysis?.change_log || [];
+  const resolvedCount = analysis?.resolved_count || 0;
+  const openCount = analysis?.open_count || 0;
+
+  const showEmailCleaner =
+    import.meta.env.VITE_FEATURE_EMAIL_CLEANER !== "false" &&
+    features.FEATURE_EMAIL_CLEANER !== false;
+
+  const emailCleanPreview = useMemo(
+    () => (showEmailCleaner ? cleanEmailOrChat(requestText) : { wasCleaned: false, removedLines: [] }),
+    [requestText, showEmailCleaner]
+  );
 
   const liveVagueMatches = useMemo(() => scanVagueWords(requestText), [requestText]);
   const liveVagueSegments = useMemo(
@@ -263,6 +295,7 @@ export default function App() {
     try {
       const result = await analyzeRequest(requestText);
       setAnalysis(result);
+      setRound(1);
       setScopeResult(null);
       setAnalysisSeq((n) => n + 1);
       setIsEditingRequest(false);
@@ -312,6 +345,7 @@ export default function App() {
         done: prevDoneTexts.has(item.text.toLowerCase()),
       }));
       setAnalysis({ ...result, checklist: mergedChecklist });
+      setRound((r) => r + 1);
       setAnalysisSeq((n) => n + 1);
       showToast("Re-check complete — client answers verified.");
     } catch (err) {
@@ -477,11 +511,31 @@ export default function App() {
     }
   };
 
+  const handleCleanEmail = () => {
+    const cleaned = cleanEmailOrChat(requestText);
+    if (!cleaned.wasCleaned) return;
+    setCleanedBackup({ original: requestText, removedLines: cleaned.removedLines });
+    setShowRemovedLines(false);
+    setRequestText(cleaned.cleanedText);
+    showToast(`Cleaned ${cleaned.removedLines.length} email/chat header or signature lines.`);
+  };
+
+  const handleUndoClean = () => {
+    if (!cleanedBackup) return;
+    setRequestText(cleanedBackup.original);
+    setCleanedBackup(null);
+    setShowRemovedLines(false);
+    showToast("Restored original pasted text.");
+  };
+
   const handleClearAll = () => {
     setRequestText("");
     setClientAnswersText("");
     setSelectedSampleId("");
     setAnalysis(null);
+    setRound(1);
+    setCleanedBackup(null);
+    setShowRemovedLines(false);
     setScopeResult(null);
     setIsEditingRequest(true);
     setRequestError("");
@@ -629,6 +683,7 @@ export default function App() {
                   }}
                   onChange={(e) => {
                     setRequestText(e.target.value);
+                    if (cleanedBackup) setCleanedBackup(null);
                     if (requestError) setRequestError("");
                   }}
                 />
@@ -638,6 +693,46 @@ export default function App() {
                   </p>
                 )}
               </div>
+
+              {showEmailCleaner && (emailCleanPreview.wasCleaned || cleanedBackup) && (
+                <div className="cleaner-banner" role="status">
+                  {cleanedBackup ? (
+                    <>
+                      <div className="cleaner-row">
+                        <span>
+                          Cleaned <strong>{cleanedBackup.removedLines.length}</strong> signature/reply line(s).
+                        </span>
+                        <div className="cleaner-actions">
+                          <button
+                            type="button"
+                            className="btn-link"
+                            onClick={() => setShowRemovedLines((v) => !v)}
+                          >
+                            {showRemovedLines ? "Hide removed" : "Show removed"}
+                          </button>
+                          <button type="button" className="btn btn-small btn-secondary" onClick={handleUndoClean}>
+                            Undo clean
+                          </button>
+                        </div>
+                      </div>
+                      {showRemovedLines && (
+                        <pre className="cleaner-removed-preview">
+                          {cleanedBackup.removedLines.join("\n")}
+                        </pre>
+                      )}
+                    </>
+                  ) : (
+                    <div className="cleaner-row">
+                      <span>
+                        Detected {emailCleanPreview.removedLines.length} email signature / quoted-reply line(s).
+                      </span>
+                      <button type="button" className="btn btn-small btn-secondary" onClick={handleCleanEmail}>
+                        Clean email/chat
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {showVaguenessMeter && (
                 <div className="vagueness-meter" aria-label="Live vagueness meter">
@@ -842,6 +937,10 @@ export default function App() {
                   warnings={warnings}
                   verificationReport={verificationReport}
                   readiness={readiness}
+                  changeLog={changeLog}
+                  round={round}
+                  resolvedCount={resolvedCount}
+                  openCount={openCount}
                   features={features}
                 />
               </div>
@@ -856,6 +955,7 @@ export default function App() {
                   key={analysisSeq}
                   questions={questions}
                   points={points}
+                  features={features}
                   onConfirmAnswer={handleConfirmAnswer}
                   onCopySuccess={showToast}
                 />

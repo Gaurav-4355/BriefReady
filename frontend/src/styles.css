@@ -1313,3 +1313,139 @@ mark.hl-unclear {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Task 5: Email cleaner, multi-round change log, message composer, and /client page */
+.cleaner-banner {
+  margin-bottom: 0.9rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  font-size: 0.86rem;
+}
+
+.cleaner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cleaner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.cleaner-removed-preview {
+  margin: 0.55rem 0 0;
+  padding: 0.55rem;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.changelog-card {
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid #99f6e4;
+  background: var(--teal-soft);
+}
+
+.changelog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.changelog-title {
+  font-weight: 800;
+  color: var(--teal-dark);
+}
+
+.changelog-counts {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.changelog-empty {
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.changelog-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+}
+
+.include-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.composer-card {
+  margin-top: 0.5rem;
+  padding: 1rem;
+  border-radius: 14px;
+  border: 1px solid #ddd6fe;
+  background: var(--violet-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.composer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.composer-select-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.composer-select {
+  min-height: 38px;
+  padding: 0.3rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.share-link {
+  text-decoration: none;
+}
+
+.client-shell {
+  max-width: 780px;
+}

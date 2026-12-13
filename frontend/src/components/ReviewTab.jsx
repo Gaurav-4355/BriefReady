@@ -20,6 +20,10 @@ export default function ReviewTab({
   warnings,
   verificationReport,
   readiness,
+  changeLog = [],
+  round = 1,
+  resolvedCount = 0,
+  openCount = 0,
   features = {},
 }) {
   const [openWhyId, setOpenWhyId] = useState(null);
@@ -34,10 +38,31 @@ export default function ReviewTab({
   const showReviewBadge = features.FEATURE_NEEDS_REVIEW_BADGE !== false;
   const showWhyLabel = features.FEATURE_WHY_LABEL !== false;
   const showReadiness = features.FEATURE_READINESS_SCORE !== false;
+  const showChangeLog = features.FEATURE_CHANGE_LOG !== false;
 
   return (
     <div className="tab-inner">
       {showReadiness && readiness && <ReadinessCard readiness={readiness} />}
+
+      {showChangeLog && round > 1 && (
+        <section className="changelog-card" aria-label="Clarification round change log">
+          <div className="changelog-head">
+            <span className="changelog-title">Clarification Round {round}</span>
+            <span className="changelog-counts">
+              {resolvedCount || counts.Confirmed} resolved · {openCount || counts.Unclear + counts.Missing} still open
+            </span>
+          </div>
+          {changeLog.length === 0 ? (
+            <p className="changelog-empty">No label transitions recorded in this round.</p>
+          ) : (
+            <ul className="changelog-list">
+              {changeLog.map((entry, idx) => (
+                <li key={`${entry.category}-${idx}`}>{entry.summary}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {showReport && verificationReport && (
         <VerificationReport report={verificationReport} />
