@@ -2594,3 +2594,34 @@ mark.hl-unclear {
   margin: 0;
   font-size: 1rem;
 }
+
+/* Task 7 Privacy Panel */
+.privacy-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.privacy-facts-list {
+  margin: 0.6rem 0 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  line-height: 1.5;
+}
+
+.json-preview-box {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  max-height: 240px;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+
+.danger-panel {
+  border-color: var(--red);
+}

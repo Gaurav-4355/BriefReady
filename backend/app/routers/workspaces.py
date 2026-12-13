@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, hash_token, require_csrf
 from app.db import get_db
-from app.db_models import Invite, Membership, User, Workspace, utcnow
+from app.db_models import AuditLog, Invite, Membership, User, Workspace, utcnow
 from app.limiter import limiter
 from app.permissions import (
     WorkspaceContext,
@@ -241,11 +241,22 @@ def rename_workspace(
 
 
 @router.delete("/workspaces/{workspace_id}")
+@limiter.limit("30/minute")
 def delete_workspace(
+    request: Request,
     ctx: WorkspaceContext = Depends(require_workspace_admin_csrf),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     """Delete a workspace and its members/invites (admin only)."""
+    db.add(
+        AuditLog(
+            workspace_id=ctx.workspace.id,
+            actor_user_id=ctx.user.id,
+            action="workspace.deleted",
+            target_id=ctx.workspace.id,
+            metadata_json={"name": ctx.workspace.name},
+        )
+    )
     db.delete(ctx.workspace)
     db.commit()
     return {"status": "deleted"}
@@ -302,7 +313,17 @@ def change_member_role(
                 detail="Cannot demote the last admin of a workspace.",
             )
 
+    old_role = target_membership.role
     target_membership.role = payload.role
+    db.add(
+        AuditLog(
+            workspace_id=ctx.workspace.id,
+            actor_user_id=ctx.user.id,
+            action="member.role_changed",
+            target_id=member_user_id,
+            metadata_json={"old_role": old_role, "new_role": payload.role},
+        )
+    )
     db.commit()
     db.refresh(target_membership)
 
@@ -341,6 +362,15 @@ def remove_member(
             detail="Cannot remove the last admin of a workspace.",
         )
 
+    db.add(
+        AuditLog(
+            workspace_id=ctx.workspace.id,
+            actor_user_id=ctx.user.id,
+            action="member.removed",
+            target_id=member_user_id,
+            metadata_json={"removed_role": target_membership.role},
+        )
+    )
     db.delete(target_membership)
     db.commit()
     return {"status": "removed"}
@@ -407,6 +437,16 @@ def create_invite(
         created_by=ctx.user.id,
     )
     db.add(invite)
+    db.flush()
+    db.add(
+        AuditLog(
+            workspace_id=ctx.workspace.id,
+            actor_user_id=ctx.user.id,
+            action="invite.created",
+            target_id=invite.id,
+            metadata_json={"email_domain": payload.email.split("@")[-1], "role": payload.role},
+        )
+    )
     db.commit()
     db.refresh(invite)
 
@@ -469,6 +509,15 @@ def accept_invite(
         existing.role = invite.role
 
     invite.accepted_at = utcnow()
+    db.add(
+        AuditLog(
+            workspace_id=invite.workspace_id,
+            actor_user_id=user.id,
+            action="invite.accepted",
+            target_id=invite.id,
+            metadata_json={"role": invite.role},
+        )
+    )
     db.commit()
 
     ws = db.get(Workspace, invite.workspace_id)

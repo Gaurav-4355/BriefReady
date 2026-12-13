@@ -423,3 +423,12 @@ export function buildMetricsCsvUrl({ workspaceId, projectId, start = "", end = "
   }
   return `${API_URL}/api/workspaces/${encodeURIComponent(workspaceId)}/metrics/csv${qs}`;
 }
+
+// Privacy self-serve endpoints
+export function exportMyData() {
+  return apiRequest("/api/users/me/export", { method: "GET" });
+}
+
+export function deleteMyAccount() {
+  return apiRequest("/api/users/me", { method: "DELETE" });
+}

@@ -1,132 +1,89 @@
 # BriefReady
 
-Turn messy client project requests into a verified, editable project brief — separating **Confirmed** facts, **Unclear** phrasing, and **Missing** decisions without ever presenting an assumption as a fact.
+Turn messy client project requests into a verified, editable project brief — separating **Confirmed** facts, **Unclear** phrasing, and **Missing** decisions — and optionally collaborate on team Kanban boards with admin-approved task generation.
 
-> **Core rule:** The AI only *proposes*. Plain deterministic code *verifies* quotes against the original text. Any unconfirmed field reads `To be confirmed`.
+> **Core rule:** The AI only *proposes*. Plain deterministic code *verifies* quotes against the original text. Any unconfirmed brief field reads `To be confirmed`.
 
-## Architecture
+## 2-Minute Walkthrough
 
-```text
-Client Request ──▶ FastAPI (/api/analyze) ──▶ llm.py (xAI Grok API)
-                                                  │ JSON proposal
-                                                  ▼
-                 brief.py (no AI) ◀── verify.py (quote & vague-word check)
-                       │
-                       ▼
-          Verified Points + Questions + Brief + Checklist
-```
+1. **Anonymous Brief Verifier (`/`) — zero sign-in, zero server storage:**
+   - Click **Try a sample...** (e.g., *2. Detailed dental clinic RFP* or *1. Vague website request*) and click **Analyse request** (`Ctrl+Enter`).
+   - Left panel highlights exact verified quotes in the client message (`green` = Confirmed, `amber` = Unclear). Live Vagueness Meter scans locally while you type.
+   - Right panel shows **Review** (Verification Report + label evidence), **Questions** (prioritised quick-pick questions requiring explicit **Confirm**, plus privacy-preserving `/client` URL-fragment Answer Page & Message Composer), **Brief & Checklist** (8 deterministic fields, readiness score `0–100`, editable Done/Pending checklist, copy), and **Change request check** (Scope-creep guard).
+   - Paste a client reply on the left and click **Re-check** to confirm new points and inspect the before/after change log.
+2. **Team Workspaces, Kanban & Dashboard (`/workspace`, optional login):**
+   - Sign in with **Google Sign-In** or enable `DEMO_LOGIN=true` on local/staging to click **Try demo workspace**.
+   - Click **Save to workspace** on any verified brief (requires explicit consent checkbox), then open `/workspace` to:
+     - Generate task suggestions **strictly from verified Confirmed points** (Unclear/Missing become `Waiting for client` cards) with self-declared skill + open-workload hints — never auto-assigned, and never created on the board without an **Admin** clicking **Approve selected**.
+     - Drag/reorder cards across `Backlog`, `To Do`, `In Progress`, `Review`, `Done`, and `Waiting for client` with `@dnd-kit`, optimistic rollback on `409` conflicts, checklists, comments, timers/manual time entries, live WebSockets (`/ws/projects/{id}`), and `/changes` polling fallback.
+     - View **Progress & Contribution** (recorded activity charts + accessible tables + CSV export) and **Privacy & Data** (self-serve JSON export & cascade account deletion).
 
-- **Verification (`backend/app/verify.py`)**: Normalises text (lowercase, collapsed whitespace, unified straight/curly quotes) and checks that every `Confirmed` or `Unclear` quote exists verbatim in `request_text` (or `client_answers_text` for `source="client_answer"`). Unverified points are downgraded to `Missing` with `unverified=True` and a warning.
-- **Rule-based Vague Scanner (`backend/app/vague_words.py`)**: Scans the request deterministically for terms like `modern`, `simple`, `quickly`, `ASAP`, `clean`, and `user-friendly`, adding any missed terms even if the LLM is unavailable.
-- **Deterministic Brief Builder (`backend/app/brief.py`)**: Populates the 8 fixed brief fields strictly from verified `Confirmed` points and defaults every unconfirmed field to `To be confirmed`.
+## Architecture & Documentation
 
-## Repo Structure
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Mermaid system diagrams (anonymous verification flow + workspace OAuth/RBAC/real-time flow)
+- [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) — Key engineering trade-offs (PostgreSQL, server-side hashed cookies, Vercel proxy, fractional ordering, WS + polling fallback)
+- [docs/STACK_AND_SERVICES.md](docs/STACK_AND_SERVICES.md) — Verified dependency versions, LLM/OAuth/hosting services
+- [docs/PLAN_VS_BUILD.md](docs/PLAN_VS_BUILD.md) — Feature checklist mapped to files in this repo
+- [docs/EVAL.md](docs/EVAL.md) — Quantitative verification & latency results across `backend/eval/gold.json`
 
-```text
-backend/
-  app/
-    main.py          # FastAPI app, CORS, slowapi rate limit (20/min), /api/analyze & /api/recheck
-    models.py        # Pydantic v2 schemas
-    llm.py           # Single-function LLM adapter: call_llm(system, user) -> str (default: Grok)
-    prompts.py       # Delimited prompts & JSON schema rules
-    verify.py        # Quote normalisation & strict substring verification
-    brief.py         # Deterministic brief & checklist builder (no AI)
-    vague_words.py   # Rule-based vague-term scanner
-  tests/
-    test_verify.py
-    test_brief.py
-    test_api.py
-    samples.json     # 10 test requests (vague, detailed, Hinglish, prompt injection, etc.)
-frontend/
-  src/
-    App.jsx
-    api.js
-    styles.css
-    components/
-      HighlightedRequest.jsx
-      ReviewTab.jsx
-      QuestionsTab.jsx
-      BriefChecklistTab.jsx
-```
+## Environment Variables
 
-## Running Locally
+Copy `.env.example` to `.env` before starting:
 
-### 1. Configure Environment
+| Variable | Side | Purpose | Default / Example |
+| --- | --- | --- | --- |
+| `LLM_PROVIDER` | Backend | LLM adapter (`groq`, `grok`, `gemini`, `openai`) | `groq` |
+| `LLM_API_KEY` | Backend | Server-only API key (fallback Demo Mode works without a key) | `<secret>` |
+| `LLM_MODEL` | Backend | Model identifier passed to provider | `openai/gpt-oss-120b` |
+| `FRONTEND_URL` | Backend | Allowed CORS origin(s) with credentials | `http://localhost:5173` |
+| `DATABASE_URL` | Backend | PostgreSQL connection URL (falls back to local SQLite in dev) | `postgresql://...` |
+| `GOOGLE_CLIENT_ID` | Backend | Google OAuth Web Client ID for ID token verification | `...apps.googleusercontent.com` |
+| `DEMO_LOGIN` | Backend | Enables daily-resetting demo sandbox login button (`false` in prod) | `false` |
+| `ADMIN_EMAILS` | Backend | Optional comma-separated allowlist for workspace creation | *(empty = all signed-in users)* |
+| `FEATURE_MEMBER_VISIBILITY` | Backend | `self` (members see own detail + team totals) or `all` | `self` |
+| `VITE_API_URL` | Frontend | Backend base URL (`""` uses Vercel `/api/*` same-site proxy) | `http://localhost:8000` |
+| `VITE_WS_URL` | Frontend | Optional explicit WebSocket host (`wss://...`) | *(optional)* |
+| `VITE_GOOGLE_CLIENT_ID` | Frontend | Google Identity Services client ID (`VITE_*` is public) | `...apps.googleusercontent.com` |
 
-Copy `.env.example` to `.env` in the repository root (or inside `backend/`) and add your Groq API key:
+## Setup: Google OAuth & PostgreSQL
 
-```env
-LLM_PROVIDER=groq
-LLM_API_KEY=your-groq-api-key
-LLM_MODEL=openai/gpt-oss-120b
-FRONTEND_URL=http://localhost:5173
-VITE_API_URL=http://localhost:8000
-```
+1. **Google Cloud Console:** Create an OAuth 2.0 Web Client ID, add `http://localhost:5173` and your Vercel domain under **Authorized JavaScript origins**, and copy the Client ID into `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`.
+2. **PostgreSQL (`DATABASE_URL`) & Migrations:**
+   ```bash
+   cd backend
+   python -m venv .venv
+   # Windows: .venv\Scripts\Activate.ps1   |   macOS/Linux: source .venv/bin/activate
+   pip install -r requirements.txt
+   alembic upgrade head
+   uvicorn app.main:app --reload --port 8000
+   ```
+3. **Frontend (Vite):**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+4. **Demo Sandbox Login:** Set `DEMO_LOGIN=true` in `.env` (keep `false` unless testing/demoing) to expose the **Try demo workspace** button, which creates/reuses an isolated daily demo user & workspace.
 
-*(To swap providers, change `LLM_PROVIDER` to `grok`, `gemini`, or `openai` and update `LLM_MODEL` and `LLM_API_KEY`.)*
+## Deployment (Render + Vercel Same-Site Cookies)
 
-### 2. Backend
+- **Backend (Render):** Defined in [render.yaml](render.yaml). Set `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `LLM_API_KEY`, `FRONTEND_URL=https://<your-app>.vercel.app`. Health endpoint `/health` checks DB connectivity (`db: ok|error`).
+- **Frontend (Vercel):** [frontend/vercel.json](frontend/vercel.json) rewrites `/api/(.*)` and `/health` to the Render backend so `br_session` (`HttpOnly`, `SameSite=Lax`, `Secure`) and `br_csrf` work on the same origin without third-party cookie restrictions, and sets strict CSP + security headers.
 
-```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
+## Verification, Load Test & Security Audits
 
-Run backend tests:
+- **Backend & RBAC tests:** `cd backend && pytest tests -v`
+- **Frontend Vitest, Build & Playwright + axe-core E2E:** `cd frontend && npm test && npm run build && npm run test:e2e`
+- **Concurrent boards load test (`backend/scripts/load_test.py`):** Verified locally with 4 concurrent boards × 20 create/move/read cycles (`240` HTTP operations, `0` errors, `6.30s` elapsed, `38.1 req/s`, `p50 = 94.34 ms`, `p95 = 207.27 ms` against local SQLite WAL).
+- **Dependency audits:** `pip_audit` (`No known vulnerabilities found`) and `npm audit` (`0 vulnerabilities`). Git history secret scan found only test dummy strings (`gsk_test`, `xai-test-key`); no production keys committed.
 
-```bash
-cd backend
-pytest tests -v
-```
+## Tools & AI-Assistance Disclosure
 
-### 3. Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-## Deployment (Render + Vercel)
-
-Deployment manifests are included ([render.yaml](render.yaml) and [frontend/vercel.json](frontend/vercel.json)).
-
-1. **Push this repo to GitHub** (`.env` is gitignored so your API key stays private).
-2. **Backend (Render Web Service / Blueprint)**:
-   - Connect the GitHub repo in Render (Blueprint uses `render.yaml`, or configure manually):
-   - Root Directory: `backend`
-   - Build Command: `pip install -r requirements.txt`
-   - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Health Check Path: `/health`
-   - Env Vars: `PYTHON_VERSION=3.12.8`, `LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-120b`, `LLM_API_KEY=<your-key>`, `FRONTEND_URL=https://<your-vercel-app>.vercel.app`
-3. **Frontend (Vercel)**:
-   - Import the GitHub repo in Vercel with Root Directory set to `frontend` (`vercel.json` handles Vite build & SPA rewrites).
-   - Env Var: `VITE_API_URL=https://<your-render-service>.onrender.com`
-   - Redeploy once after setting `VITE_API_URL`, and make sure Render's `FRONTEND_URL` matches your exact Vercel URL (`https://...`).
-
-## Evaluation & Verification
-
-See [docs/EVAL.md](docs/EVAL.md) for real evaluation results from `backend/eval/run_eval.py` across 20 gold requests (`backend/eval/gold.json`).
-
-## Feature Flags
-
-All enhancement features default to `true` and can be toggled off via environment variables in `.env` (or `VITE_FEATURE_*` on the frontend):
-- `FEATURE_VERIFICATION_REPORT`, `FEATURE_NEEDS_REVIEW_BADGE`, `FEATURE_LIVE_VAGUENESS_METER`, `FEATURE_WHY_LABEL`, `FEATURE_READINESS_SCORE`
-- `FEATURE_SCOPE_GUARD` (Change request check tab + `/api/scope-check`)
-- `FEATURE_EMAIL_CLEANER`, `FEATURE_CLIENT_ANSWER_PAGE` (`/client` URL-fragment reply page), `FEATURE_MESSAGE_COMPOSER`, `FEATURE_CHANGE_LOG`
-- `FEATURE_DEMO_MODE` (`Demo mode: sample analysis, not live AI` for built-in samples when no key is available)
-
-## Tools Used & AI-Assistance Disclosure
-
-- **Stack**: React (Vite), FastAPI, Pydantic v2, slowapi, httpx, pytest, Groq / xAI Grok / Gemini / OpenAI-compatible LLM adapter (`backend/app/llm.py`).
-- **AI-Assistance Disclosure**: Built with coding assistance from an AI coding agent; all verification logic, schemas, and UI workflows were tested via pytest and local server runs.
+- **Built with:** Google Antigravity coding assistant, FastAPI, Pydantic v2, SQLAlchemy 2.x, Alembic, PostgreSQL, React 19, Vite 6, `@dnd-kit`, Recharts, Playwright, and Vitest.
+- **Runtime AI model support:** Configured via `LLM_PROVIDER` / `LLM_MODEL` (`.env.example` defaults to Groq `openai/gpt-oss-120b`, swappable to xAI Grok, Gemini, or OpenAI).
 
 ## Known Limitations
 
-- No database or user accounts: drafts persist only in browser `localStorage`.
-- Exact quote verification requires quotes to match the wording in the request or client reply (modulo case, whitespace, and quote punctuation). Paraphrased quotes are intentionally downgraded to `Missing` to prevent hallucinated assumptions.
-- Rate limited to 20 requests/minute per IP on `/api/analyze` and `/api/recheck`.
+- Verbatim word-boundary verification intentionally downgrades paraphrased AI quotes to `Missing` to prevent silent assumptions.
+- Vercel `/api/*` rewrites proxy HTTP requests cleanly; live WebSockets require direct `VITE_WS_URL` (pointing to Render) and otherwise automatically fall back to `/changes?since=` polling every 5 seconds.
+- `/api/analyze` and `/api/recheck` are rate-limited (20 req/min/IP) and workspace mutations enforce CSRF tokens and rate limits via `slowapi`.

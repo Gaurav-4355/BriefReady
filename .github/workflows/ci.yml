@@ -19,8 +19,10 @@ jobs:
           python-version: "3.12"
       - name: Install backend dependencies
         run: pip install -r requirements.txt
-      - name: Run pytest
+      - name: Run pytest (including RBAC matrix & security tests)
         run: pytest tests -v
+      - name: Verify Alembic migrations
+        run: DATABASE_URL=sqlite:///./ci_migrate.db alembic upgrade head && rm -f ci_migrate.db
       - name: Run mock evaluation harness
         run: python -m eval.run_eval --mode mock
 

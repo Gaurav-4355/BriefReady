@@ -10,6 +10,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import BoardWorkspace from "./BoardWorkspace.jsx";
 import MembersPanel from "./MembersPanel.jsx";
 import MetricsDashboard from "./MetricsDashboard.jsx";
+import PrivacyPanel from "./PrivacyPanel.jsx";
 
 export default function WorkspaceShell({
   initialWorkspaceId = null,
@@ -287,6 +288,15 @@ export default function WorkspaceShell({
             >
               Progress &amp; Contribution
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSection === "privacy"}
+              className={`tab-btn ${activeSection === "privacy" ? "tab-active" : ""}`}
+              onClick={() => setActiveSection("privacy")}
+            >
+              Privacy &amp; Data
+            </button>
           </div>
 
           {activeSection === "board" ? (
@@ -300,6 +310,8 @@ export default function WorkspaceShell({
               workspace={selectedWorkspace}
               initialProjectId={initialProjectId}
             />
+          ) : activeSection === "privacy" ? (
+            <PrivacyPanel onDeleted={onBackToBrief} />
           ) : (
             <MembersPanel
               workspace={selectedWorkspace}

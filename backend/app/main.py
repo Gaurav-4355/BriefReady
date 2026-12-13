@@ -33,6 +33,7 @@ from app.routers.auth import router as auth_router
 from app.routers.brief_tasks import router as brief_tasks_router
 from app.routers.kanban import router as kanban_router
 from app.routers.metrics import router as metrics_router
+from app.routers.privacy import router as privacy_router
 from app.routers.workspaces import router as workspaces_router
 from app.scope_guard import build_polite_reply_draft, verify_scope_items
 from app.vague_words import scan_vague_terms
@@ -88,6 +89,7 @@ app.include_router(workspaces_router)
 app.include_router(kanban_router)
 app.include_router(brief_tasks_router)
 app.include_router(metrics_router)
+app.include_router(privacy_router)
 
 
 @app.middleware("http")
