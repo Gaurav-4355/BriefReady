@@ -12,6 +12,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from app.brief import build_brief, compute_readiness
+from app.demo_data import DEMO_BANNER, get_demo_proposal
 from app.llm import LLMError, call_llm
 from app.models import (
     AnalyzeRequest,
@@ -62,6 +63,17 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Attach standard privacy and security headers to every API response."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def _env_flag(name: str, default: bool = True) -> bool:
@@ -139,14 +151,27 @@ def _run_pipeline(
     previous_points: list[Point] | None = None,
 ) -> AnalyzeResponse:
     """Execute LLM proposal + deterministic verification + deterministic brief build."""
+    flags = get_feature_flags()
+    demo_mode = False
+    extra_warnings: list[str] = []
+
     try:
         proposal = _call_and_parse_proposal(system_prompt, user_prompt)
     except LLMError as exc:
-        return _fallback_response(
-            request_text,
-            f"AI analysis is currently unavailable ({exc}). Showing rule-based vague terms and an unconfirmed brief.",
-            preserved_user_points=preserved_user_points,
+        demo_proposal = (
+            get_demo_proposal(request_text)
+            if flags["FEATURE_DEMO_MODE"] and not client_answers_text
+            else None
         )
+        if demo_proposal is None:
+            return _fallback_response(
+                request_text,
+                f"AI analysis is currently unavailable ({exc}). Showing rule-based vague terms and an unconfirmed brief.",
+                preserved_user_points=preserved_user_points,
+            )
+        proposal = demo_proposal
+        demo_mode = True
+        extra_warnings.append(DEMO_BANNER)
     except ValueError:
         return _fallback_response(
             request_text,
@@ -178,6 +203,7 @@ def _run_pipeline(
         request_text=request_text,
         client_answers_text=client_answers_text,
     )
+    warnings = extra_warnings + warnings
     verified_points = ensure_standard_decisions(verified_points)
     verified_points = flag_scanner_disagreements(
         verified_points, proposal.vague_terms, request_text
@@ -216,6 +242,7 @@ def _run_pipeline(
         change_log=change_log,
         resolved_count=resolved_count,
         open_count=open_count,
+        demo_mode=demo_mode,
         features=flags,
     )
 

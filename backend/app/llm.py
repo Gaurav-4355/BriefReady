@@ -6,6 +6,7 @@ Default provider is xAI Grok (`LLM_PROVIDER=grok`), easily swappable to
 
 import os
 import re
+import time
 
 import httpx
 
@@ -53,8 +54,50 @@ def _resolve_api_key(provider: str) -> str:
     return ""
 
 
+def _get_timeout_seconds() -> float:
+    raw = os.getenv("LLM_TIMEOUT_SECONDS", "30").strip()
+    try:
+        val = float(raw)
+        return max(1.0, min(val, 120.0))
+    except ValueError:
+        return 30.0
+
+
+def _retry_delay(attempt: int) -> float:
+    """Exponential backoff delay in seconds (0.5s, 1.0s)."""
+    return 0.5 * (2 ** attempt)
+
+
+def _post_with_retry(
+    url: str,
+    headers: dict[str, str],
+    payload: dict,
+    provider_label: str,
+) -> httpx.Response:
+    """POST to an LLM endpoint with max 2 retries (exponential backoff) on 429/5xx/timeouts."""
+    timeout = _get_timeout_seconds()
+    max_retries = 2
+
+    for attempt in range(max_retries + 1):
+        try:
+            with httpx.Client(timeout=timeout) as client:
+                response = client.post(url, headers=headers, json=payload)
+        except httpx.HTTPError as exc:
+            if attempt < max_retries:
+                time.sleep(_retry_delay(attempt))
+                continue
+            raise LLMError(f"Network error contacting {provider_label}: {type(exc).__name__}") from exc
+
+        if response.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
+            time.sleep(_retry_delay(attempt))
+            continue
+        return response
+
+    raise LLMError(f"Failed contacting {provider_label} after retries.")
+
+
 def _call_openai_compatible(url: str, api_key: str, model: str, system: str, user: str) -> str:
-    """Call an OpenAI-compatible chat completions endpoint (xAI Grok or OpenAI)."""
+    """Call an OpenAI-compatible chat completions endpoint (xAI Grok, Groq, or OpenAI)."""
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -69,11 +112,7 @@ def _call_openai_compatible(url: str, api_key: str, model: str, system: str, use
         "response_format": {"type": "json_object"},
     }
 
-    try:
-        with httpx.Client(timeout=30.0) as client:
-            response = client.post(url, headers=headers, json=payload)
-    except httpx.HTTPError as exc:
-        raise LLMError(f"Network error contacting LLM provider: {type(exc).__name__}") from exc
+    response = _post_with_retry(url, headers, payload, "LLM provider")
 
     if response.status_code != 200:
         detail = ""
@@ -119,11 +158,7 @@ def _call_gemini(api_key: str, model: str, system: str, user: str) -> str:
         },
     }
 
-    try:
-        with httpx.Client(timeout=30.0) as client:
-            response = client.post(url, headers=headers, json=payload)
-    except httpx.HTTPError as exc:
-        raise LLMError(f"Network error contacting Gemini API: {type(exc).__name__}") from exc
+    response = _post_with_retry(url, headers, payload, "Gemini API")
 
     if response.status_code != 200:
         raise LLMError(f"Gemini API returned HTTP {response.status_code}.")

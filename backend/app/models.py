@@ -179,6 +179,7 @@ class AnalyzeResponse(BaseModel):
     change_log: list[ChangeLogEntry] = Field(default_factory=list)
     resolved_count: int = 0
     open_count: int = 0
+    demo_mode: bool = False
     features: dict[str, bool] = Field(default_factory=dict)
 
 
