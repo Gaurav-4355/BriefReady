@@ -26,7 +26,7 @@ export default function ProtectedRoute({ children, onBackToAnonymous }) {
           </div>
         )}
         <div className="action-row">
-          <GoogleSignInButton />
+          <GoogleSignInButton showUnconfiguredHint />
           {demoLoginEnabled && (
             <button type="button" className="btn btn-teal" onClick={signInDemo}>
               Try demo workspace

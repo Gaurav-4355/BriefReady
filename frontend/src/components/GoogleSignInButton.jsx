@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 
-export default function GoogleSignInButton() {
+export default function GoogleSignInButton({ showUnconfiguredHint = false }) {
   const { googleClientId, signInWithGoogle, setAuthError } = useAuth();
   const containerRef = useRef(null);
   const [gsiReady, setGsiReady] = useState(false);
@@ -53,9 +53,13 @@ export default function GoogleSignInButton() {
   }, [googleClientId, signInWithGoogle, setAuthError]);
 
   if (!googleClientId) {
+    if (!showUnconfiguredHint) return null;
     return (
-      <span className="auth-config-hint" title="Configure GOOGLE_CLIENT_ID to enable Google Sign-In">
-        Sign in with Google (unconfigured)
+      <span
+        className="auth-config-hint"
+        title="Set GOOGLE_CLIENT_ID in .env to enable Google Sign-In"
+      >
+        Google Sign-In needs GOOGLE_CLIENT_ID in .env
       </span>
     );
   }
