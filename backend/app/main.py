@@ -29,6 +29,7 @@ from app.models import (
 )
 from app.prompts import build_analyze_prompt, build_recheck_prompt, build_scope_check_prompt
 from app.routers.auth import router as auth_router
+from app.routers.workspaces import router as workspaces_router
 from app.scope_guard import build_polite_reply_draft, verify_scope_items
 from app.vague_words import scan_vague_terms
 from app.verify import (
@@ -76,6 +77,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(workspaces_router)
 
 
 @app.middleware("http")
