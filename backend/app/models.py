@@ -72,6 +72,18 @@ class ReadinessScore(BaseModel):
     breakdown: list[dict[str, str | int]] = Field(default_factory=list)
 
 
+class ChangeLogEntry(BaseModel):
+    """Before/after status transition detected during multi-round re-check."""
+
+    category: Category
+    field_label: str
+    before_label: Label
+    after_label: Label
+    point: str
+    client_quote: str | None = None
+    summary: str
+
+
 class VagueTerm(BaseModel):
     """A subjective or ambiguous phrase detected in the request."""
 
@@ -164,6 +176,9 @@ class AnalyzeResponse(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     verification_report: VerificationReport | None = None
     readiness: ReadinessScore | None = None
+    change_log: list[ChangeLogEntry] = Field(default_factory=list)
+    resolved_count: int = 0
+    open_count: int = 0
     features: dict[str, bool] = Field(default_factory=dict)
 
 

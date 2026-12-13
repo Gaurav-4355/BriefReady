@@ -3,6 +3,7 @@
 import re
 
 from app.models import (
+    ChangeLogEntry,
     DowngradedItem,
     Point,
     Question,
@@ -442,3 +443,67 @@ def verify_questions(questions: list[Question], verified_points: list[Point]) ->
 
     valid_questions.sort(key=lambda q: q.priority)
     return valid_questions
+
+
+_CATEGORY_DISPLAY = {
+    "deliverable": "Deliverable",
+    "constraint": "Scope / pages",
+    "feature": "Features",
+    "style": "Style",
+    "date": "Deadline",
+    "content": "Content provided by",
+    "responsibility": "Responsibility",
+    "budget": "Budget",
+    "done_definition": "Definition of done",
+    "other": "Other",
+}
+
+
+def build_change_log(
+    previous_points: list[Point],
+    current_points: list[Point],
+) -> list[ChangeLogEntry]:
+    """Build deterministic before/after change entries between re-check rounds."""
+    if not previous_points:
+        return []
+
+    prev_by_id = {p.id: p for p in previous_points}
+    prev_by_cat: dict[str, list[Point]] = {}
+    for prev in previous_points:
+        prev_by_cat.setdefault(prev.category, []).append(prev)
+
+    entries: list[ChangeLogEntry] = []
+    for curr in current_points:
+        prev = prev_by_id.get(curr.id)
+        if prev is None:
+            candidates = prev_by_cat.get(curr.category, [])
+            if len(candidates) == 1:
+                prev = candidates[0]
+            else:
+                non_confirmed = [c for c in candidates if c.label != "Confirmed"]
+                if non_confirmed:
+                    prev = non_confirmed[0]
+
+        if prev is None or prev.label == curr.label:
+            continue
+
+        field_label = _CATEGORY_DISPLAY.get(curr.category, curr.category.title())
+        quote_suffix = (
+            f", client said: '{curr.quote}'"
+            if curr.quote and curr.source == "client_answer"
+            else (f", quote: '{curr.quote}'" if curr.quote else "")
+        )
+        summary = f"{field_label}: {prev.label} -> {curr.label}{quote_suffix}"
+        entries.append(
+            ChangeLogEntry(
+                category=curr.category,
+                field_label=field_label,
+                before_label=prev.label,
+                after_label=curr.label,
+                point=curr.point,
+                client_quote=curr.quote,
+                summary=summary,
+            )
+        )
+
+    return entries

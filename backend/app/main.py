@@ -27,6 +27,7 @@ from app.prompts import build_analyze_prompt, build_recheck_prompt, build_scope_
 from app.scope_guard import build_polite_reply_draft, verify_scope_items
 from app.vague_words import scan_vague_terms
 from app.verify import (
+    build_change_log,
     ensure_standard_decisions,
     flag_scanner_disagreements,
     merge_vague_terms,
@@ -135,6 +136,7 @@ def _run_pipeline(
     request_text: str,
     client_answers_text: str | None = None,
     preserved_user_points: list[Point] | None = None,
+    previous_points: list[Point] | None = None,
 ) -> AnalyzeResponse:
     """Execute LLM proposal + deterministic verification + deterministic brief build."""
     try:
@@ -194,6 +196,13 @@ def _run_pipeline(
         if flags["FEATURE_READINESS_SCORE"]
         else None
     )
+    change_log = (
+        build_change_log(previous_points or [], verified_points)
+        if flags["FEATURE_CHANGE_LOG"] and previous_points
+        else []
+    )
+    resolved_count = sum(1 for p in verified_points if p.label == "Confirmed")
+    open_count = sum(1 for p in verified_points if p.label in ("Unclear", "Missing"))
 
     return AnalyzeResponse(
         points=verified_points,
@@ -204,6 +213,9 @@ def _run_pipeline(
         warnings=warnings,
         verification_report=report if flags["FEATURE_VERIFICATION_REPORT"] else None,
         readiness=readiness,
+        change_log=change_log,
+        resolved_count=resolved_count,
+        open_count=open_count,
         features=flags,
     )
 
@@ -238,6 +250,7 @@ def recheck_request(request: Request, payload: RecheckRequest) -> AnalyzeRespons
         request_text=payload.request_text,
         client_answers_text=payload.client_answers_text,
         preserved_user_points=user_confirmed,
+        previous_points=payload.previous_points,
     )
 
 
