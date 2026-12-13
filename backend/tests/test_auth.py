@@ -209,3 +209,84 @@ def test_alembic_upgrade_head_runs_cleanly(tmp_path):
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_auth_config_missing_client_id_coop_header_and_feature_workspace(monkeypatch):
+    client = TestClient(app)
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.setenv("DEMO_LOGIN", "true")
+    monkeypatch.setenv("FEATURE_WORKSPACE", "true")
+    monkeypatch.setenv("DEBUG_SETUP", "true")
+
+    cfg = client.get("/api/auth/config")
+    assert cfg.status_code == 200
+    assert cfg.headers.get("cross-origin-opener-policy") == "same-origin-allow-popups"
+    body = cfg.json()
+    assert body["google_client_id"] == ""
+    assert body["demo_login_enabled"] is True
+    assert body["workspace_enabled"] is True
+    assert body["debug_setup"] is True
+
+    missing_res = client.post("/api/auth/google", json={"credential": "some-valid-length-token"})
+    assert missing_res.status_code == 503
+    assert "GOOGLE_CLIENT_ID" in missing_res.json()["detail"]
+
+    setup_res = client.get("/api/auth/setup-status", cookies={"br_cookie_probe": "1"})
+    assert setup_res.status_code == 200
+    assert setup_res.json()["client_id_configured"] is False
+    assert setup_res.json()["cookie_echoed"] is True
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DEBUG_SETUP", "false")
+    assert client.get("/api/auth/setup-status").status_code == 404
+
+    # FEATURE_WORKSPACE=false blocks workspace routes while keeping anonymous /api/analyze alive
+    monkeypatch.setenv("FEATURE_WORKSPACE", "false")
+    assert client.get("/api/workspaces").status_code == 404
+    analyze_res = client.post("/api/analyze", json={"request_text": "Build a modern website quickly."})
+    assert analyze_res.status_code == 200
+
+
+def test_demo_admin_and_demo_member_dual_sessions_and_server_rbac(monkeypatch):
+    monkeypatch.setenv("DEMO_LOGIN", "true")
+    monkeypatch.setenv("FEATURE_WORKSPACE", "true")
+
+    admin_client = TestClient(app)
+    admin_res = admin_client.post("/api/auth/demo", json={"role": "admin"})
+    assert admin_res.status_code == 200
+    admin_csrf = admin_res.json()["csrf_token"]
+    assert admin_res.json()["user"]["demo_role"] == "admin"
+
+    member_client = TestClient(app)
+    member_res = member_client.post("/api/auth/demo", json={"role": "member"})
+    assert member_res.status_code == 200
+    member_csrf = member_res.json()["csrf_token"]
+    assert member_res.json()["user"]["demo_role"] == "member"
+    assert member_res.json()["user"]["id"] != admin_res.json()["user"]["id"]
+
+    # Both share the exact same seeded demo workspace
+    admin_ws = admin_client.get("/api/workspaces").json()
+    member_ws = member_client.get("/api/workspaces").json()
+    assert len(admin_ws) == 1 and len(member_ws) == 1
+    assert admin_ws[0]["id"] == member_ws[0]["id"]
+    assert admin_ws[0]["my_role"] == "admin"
+    assert member_ws[0]["my_role"] == "member"
+    ws_id = admin_ws[0]["id"]
+
+    # Server enforces 403 for Demo Member on admin actions, 201 for Demo Admin
+    assert (
+        member_client.post(
+            f"/api/workspaces/{ws_id}/invites",
+            json={"email": "new@example.com", "role": "member"},
+            headers={"X-CSRF-Token": member_csrf},
+        ).status_code
+        == 403
+    )
+    assert (
+        admin_client.post(
+            f"/api/workspaces/{ws_id}/invites",
+            json={"email": "new@example.com", "role": "member"},
+            headers={"X-CSRF-Token": admin_csrf},
+        ).status_code
+        == 201
+    )

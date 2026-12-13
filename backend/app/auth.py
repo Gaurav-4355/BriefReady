@@ -1,6 +1,7 @@
 """Google ID token verification, server-side sessions, cookies, and CSRF checks."""
 
 import hashlib
+import hmac
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -23,7 +24,10 @@ _VALID_ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
 
 
 def hash_token(raw_token: str) -> str:
-    """Return SHA-256 hex digest of a secret session or invite token."""
+    """Return SHA-256 (or HMAC-SHA256 when SESSION_SECRET is set) hex digest of a token."""
+    secret = os.getenv("SESSION_SECRET", "").strip()
+    if secret:
+        return hmac.new(secret.encode("utf-8"), raw_token.encode("utf-8"), hashlib.sha256).hexdigest()
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
@@ -33,7 +37,7 @@ def verify_google_token_claims(credential: str) -> dict:
     if not client_id:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Google sign-in is not configured on this server.",
+            detail="Google sign-in is not configured on this server (missing GOOGLE_CLIENT_ID).",
         )
 
     try:
@@ -43,9 +47,18 @@ def verify_google_token_claims(credential: str) -> dict:
             audience=client_id,
         )
     except ValueError as exc:
+        msg = str(exc).lower()
+        if "expired" in msg:
+            detail = "Google ID token has expired. Please sign in again."
+        elif "audience" in msg or "wrong recipient" in msg:
+            detail = "Google ID token rejected: wrong audience for this app."
+        elif "issuer" in msg:
+            detail = "Google ID token rejected: invalid issuer."
+        else:
+            detail = "Invalid or expired Google ID token."
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired Google ID token.",
+            detail=detail,
         ) from exc
 
     if claims.get("aud") != client_id:

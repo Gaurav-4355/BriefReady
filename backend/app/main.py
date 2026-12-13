@@ -5,7 +5,7 @@ import json
 import os
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 from slowapi import _rate_limit_exceeded_handler
@@ -84,12 +84,26 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 
+def _env_flag(name: str, default: bool = True) -> bool:
+    """Parse boolean feature flag from environment variable."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+
+def require_workspace_enabled() -> None:
+    """Block workspace routes when FEATURE_WORKSPACE=false."""
+    if not _env_flag("FEATURE_WORKSPACE", True):
+        raise HTTPException(status_code=404, detail="Workspace module is disabled.")
+
+
 app.include_router(auth_router)
-app.include_router(workspaces_router)
-app.include_router(kanban_router)
-app.include_router(brief_tasks_router)
-app.include_router(metrics_router)
-app.include_router(privacy_router)
+app.include_router(workspaces_router, dependencies=[Depends(require_workspace_enabled)])
+app.include_router(kanban_router, dependencies=[Depends(require_workspace_enabled)])
+app.include_router(brief_tasks_router, dependencies=[Depends(require_workspace_enabled)])
+app.include_router(metrics_router, dependencies=[Depends(require_workspace_enabled)])
+app.include_router(privacy_router, dependencies=[Depends(require_workspace_enabled)])
 
 
 @app.middleware("http")
@@ -100,15 +114,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
     return response
-
-
-def _env_flag(name: str, default: bool = True) -> bool:
-    """Parse boolean feature flag from environment variable."""
-    raw = os.getenv(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() not in {"0", "false", "no", "off"}
 
 
 def get_feature_flags() -> dict[str, bool]:
@@ -125,6 +132,7 @@ def get_feature_flags() -> dict[str, bool]:
         "FEATURE_MESSAGE_COMPOSER": _env_flag("FEATURE_MESSAGE_COMPOSER", True),
         "FEATURE_CHANGE_LOG": _env_flag("FEATURE_CHANGE_LOG", True),
         "FEATURE_DEMO_MODE": _env_flag("FEATURE_DEMO_MODE", True),
+        "FEATURE_WORKSPACE": _env_flag("FEATURE_WORKSPACE", True),
     }
 
 
